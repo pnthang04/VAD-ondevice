@@ -1,42 +1,78 @@
 package com.example.vad
 
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.log10
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import org.junit.Assert.*
 import org.junit.Test
 
 class PcmFrameAssemblerTest {
     @Test fun nativeRatePreservesPcmAndPartialReads() {
         val input = ShortArray(1025) { (it * 64 - 32768).toShort() }
+        input[1] = Short.MAX_VALUE
         val output = collect(16000, input, 137)
-        assertEquals(2, output.size)
-        for (i in 0 until 1024) {
+        assertEquals(3, output.size)
+        for (i in input.indices) {
             assertEquals(input[i] / 32768f, output[i / 512][i % 512], 0f)
         }
+        assertTrue(output.last().drop(1).all { it == 0f })
     }
 
-    @Test fun resamplesIntegerRatioByAveraging() {
-        val input = ShortArray(512 * 3) { index ->
-            when (index % 3) {
-                0 -> -3000
-                1 -> 0
-                else -> 6000
-            }
+    @Test fun preservesPassbandAmplitude() {
+        for (rate in intArrayOf(44100, 48000)) {
+            val gain = toneGainDb(rate, 1000, 1000)
+            assertTrue("$rate Hz, 1 kHz gain: $gain dB", abs(gain) < 0.5)
         }
-        val output = collect(48000, input, 211)
-        assertEquals(1, output.size)
-        assertTrue(output.single().all { it == 1000 / 32768f })
     }
 
-    @Test fun fractionalRatioDoesNotDriftOrDependOnReadSize() {
-        val input = ShortArray(44100 * 4) { (it % 401 - 200).toShort() }
-        val whole = collect(44100, input, input.size)
-        val chunks = collect(44100, input, 317)
-        assertEquals(125, whole.size)
-        assertEquals(whole.size, chunks.size)
-        for (i in whole.indices) assertArrayEquals(whole[i], chunks[i], 0f)
+    @Test fun suppressesHighFrequencyAlias() {
+        for (rate in intArrayOf(44100, 48000)) {
+            val gain = toneGainDb(rate, 12000, 4000)
+            assertTrue("$rate Hz, 12 kHz alias: $gain dB", gain <= -50.0)
+        }
+    }
 
-        val constant = collect(44100, ShortArray(44100) { Short.MIN_VALUE }, 37)
-        assertEquals(31, constant.size)
-        assertTrue(constant.all { frame -> frame.all { it == -1f } })
+    @Test fun preservesDcAfterFilterSettles() {
+        for (rate in intArrayOf(44100, 48000)) {
+            val output = collect(rate, ShortArray(rate) { Short.MIN_VALUE }, 37)
+            assertEquals(32, output.size)
+            assertEquals(-1f, output[0][128], 0f)
+            assertTrue(output.subList(1, 31).all { frame -> frame.all { it == -1f } })
+        }
+    }
+
+    @Test fun impulsePeakMatchesGroupDelayAt48kHz() {
+        val input = ShortArray(1536)
+        input[300] = 16384
+        val frame = collect(48000, input, 211).single()
+        assertEquals(100 + 24, frame.indices.maxByOrNull { abs(frame[it]) })
+    }
+
+    @Test fun doesNotDependOnReadSizeIncludingEof() {
+        for (rate in intArrayOf(16000, 22050, 32000, 44100, 48000)) {
+            val input = ShortArray(rate / 8 + 17) { (it * 17389).toShort() }
+            val whole = collect(rate, input, input.size)
+            val chunks = collect(rate, input, 1, 317, 2, 7, 2048, 3)
+            val singles = collect(rate, input, 1)
+            val sampleCount = (input.size.toLong() * 16000 + rate - 1) / rate
+            assertEquals(((sampleCount + 511) / 512).toInt(), whole.size)
+            assertFramesEqual(whole, chunks)
+            assertFramesEqual(whole, singles)
+        }
+    }
+
+    @Test fun fractionalRatioDoesNotDrift() {
+        val input = ShortArray(44100 * 4) { (it % 401 - 200).toShort() }
+        val frames = mutableListOf<FloatArray>()
+        val assembler = PcmFrameAssembler(44100) { frames.add(it.copyOf()) }
+        assembler.accept(input, input.size)
+        assertEquals(125, frames.size)
+        assembler.finish()
+        assertEquals(125, frames.size)
     }
 
     @Test fun finishPadsPartialFrameAndIsIdempotent() {
@@ -51,30 +87,80 @@ class PcmFrameAssemblerTest {
     }
 
     @Test fun finishDoesNotEmitEmptyFrame() {
-        val frames = mutableListOf<FloatArray>()
-        val assembler = PcmFrameAssembler(16000) { frames.add(it.copyOf()) }
-        assembler.accept(ShortArray(512), 512)
-        assembler.finish()
-        assertEquals(1, frames.size)
+        for (rate in intArrayOf(16000, 44100, 48000)) {
+            val frames = mutableListOf<FloatArray>()
+            val assembler = PcmFrameAssembler(rate) { frames.add(it.copyOf()) }
+            assembler.finish()
+            assertTrue(frames.isEmpty())
+            val samples = ShortArray(rate * 4)
+            assembler.accept(samples, samples.size)
+            assertEquals(125, frames.size)
+            assembler.finish()
+            assertEquals(125, frames.size)
+        }
     }
 
-    @Test fun finishPadsFractionalSampleWithSilence() {
-        val frames = mutableListOf<FloatArray>()
-        val assembler = PcmFrameAssembler(44100) { frames.add(it.copyOf()) }
-        assembler.accept(shortArrayOf(Short.MAX_VALUE), 1)
-        assembler.finish()
-        assertEquals(1, frames.size)
-        assertEquals(Short.MAX_VALUE / 32768f * 16000f / 44100f, frames[0][0], 1e-7f)
-        assertTrue(frames[0].drop(1).all { it == 0f })
+    @Test fun finishCompletesFractionalPeriodAndPadsFrame() {
+        for (rate in intArrayOf(44100, 48000)) {
+            val frames = mutableListOf<FloatArray>()
+            val assembler = PcmFrameAssembler(rate) { frames.add(it.copyOf()) }
+            val input = ShortArray(512 * rate / 16000 + 1) { 16384 }
+            assembler.accept(input, input.size)
+            assertEquals(1, frames.size)
+            assembler.finish()
+            assembler.finish()
+            assertEquals(2, frames.size)
+            assertEquals(0.5f, frames[1][0], 1e-6f)
+            assertTrue(frames[1].drop(1).all { it == 0f })
+
+            // A new stream starts with a zeroed filter history and phase.
+            frames.clear()
+            assembler.accept(input, input.size)
+            assembler.finish()
+            assertFramesEqual(collect(rate, input, 17), frames)
+        }
     }
 
-    private fun collect(rate: Int, input: ShortArray, chunkSize: Int): List<FloatArray> {
+    private fun toneGainDb(rate: Int, sourceFrequency: Int, outputFrequency: Int): Double {
+        val input = ShortArray(rate * 2) {
+            (16384 * sin(2 * PI * sourceFrequency * it / rate)).roundToInt().toShort()
+        }
+        val frames = collect(rate, input, 317)
+        // Measure a full second after startup, excluding frame padding at EOF.
+        val start = 512
+        val count = 16000
+        var real = 0.0
+        var imaginary = 0.0
+        for (i in start until start + count) {
+            val sample = frames[i / 512][i % 512]
+            val angle = 2 * PI * outputFrequency * i / 16000
+            real += sample * cos(angle)
+            imaginary += sample * sin(angle)
+        }
+        val amplitude = 2 * hypot(real, imaginary) / count
+        return 20 * log10(amplitude / 0.5)
+    }
+
+    private fun assertFramesEqual(expected: List<FloatArray>, actual: List<FloatArray>) {
+        assertEquals(expected.size, actual.size)
+        for (i in expected.indices) assertArrayEquals(expected[i], actual[i], 0f)
+    }
+
+    private fun collect(rate: Int, input: ShortArray, vararg chunkSizes: Int): List<FloatArray> {
         val output = mutableListOf<FloatArray>()
         val assembler = PcmFrameAssembler(rate) { output.add(it.copyOf()) }
-        for (offset in input.indices step chunkSize) {
-            val chunk = input.copyOfRange(offset, minOf(offset + chunkSize, input.size))
-            assembler.accept(chunk, chunk.size)
+        val buffer = ShortArray(chunkSizes.maxOrNull()!!)
+        var offset = 0
+        var chunkIndex = 0
+        while (offset < input.size) {
+            val size = minOf(chunkSizes[chunkIndex % chunkSizes.size], input.size - offset)
+            input.copyInto(buffer, 0, offset, offset + size)
+            assembler.accept(buffer, 0)
+            assembler.accept(buffer, size)
+            offset += size
+            chunkIndex++
         }
+        assembler.finish()
         return output
     }
 }

@@ -133,7 +133,7 @@ Bảng đầy đủ của cấu hình mặc định trên cả năm điều ki�
 
 ## Khảo sát resampler Android
 
-Đo mô phỏng lại thuật toán tích phân hộp trong `PcmFrameAssembler.kt` tại nhánh `thang/dev/adr`, so sánh FIR sinc 257 tap, cửa sổ Hamming, cutoff 7,2 kHz, lấy mẫu bằng nội suy tuyến tính. Chưa chạy Kotlin hay đo thiết bị. Sin đầu vào PCM16 biên độ 0,5; đo biên độ tần số đích so với đầu vào, bỏ 200 mẫu ở mỗi đầu. Số âm là suy giảm (dB).
+Khảo sát ban đầu mô phỏng thuật toán tích phân hộp trong `PcmFrameAssembler.kt` tại nhánh `thang/dev/adr`, so sánh FIR sinc 257 tap, cửa sổ Hamming, cutoff 7,2 kHz, lấy mẫu bằng nội suy tuyến tính. Chưa chạy Kotlin hay đo thiết bị. Sin đầu vào PCM16 biên độ 0,5; đo biên độ tần số đích so với đầu vào, bỏ 200 mẫu ở mỗi đầu. Số âm là suy giảm (dB).
 
 | Input | Tần số nguồn → đầu ra | Box | FIR |
 |---|---|---:|---:|
@@ -146,7 +146,7 @@ Bảng đầy đủ của cấu hình mặc định trên cả năm điều ki�
 | 48 kHz | 10 kHz → 6 kHz alias | −5,92 | −63,95 |
 | 48 kHz | 12 kHz → 4 kHz alias | −9,54 | −71,41 |
 
-Lọc hộp làm suy giảm vùng 6 kHz và triệt alias kém trên các tần số đã thử. FIR đối chứng không phải đề xuất cấu hình đã tối ưu: bộ lọc đối xứng phi nhân quả trong phép đo có độ trễ nhóm khi hiện thực causal là 128 mẫu nguồn, tức 2,90 ms ở 44,1 kHz và 2,67 ms ở 48 kHz. Đề xuất thử FIR/polyphase và đo CPU, pin, RAM, độ trễ thật cùng chất lượng VAD trước khi đổi code Android; không có số đo chi phí thực ở đây.
+Lọc hộp làm suy giảm vùng 6 kHz và triệt alias kém trên các tần số đã thử. FIR đối chứng không phải đề xuất cấu hình đã tối ưu: bộ lọc đối xứng phi nhân quả trong phép đo có độ trễ nhóm khi hiện thực causal là 128 mẫu nguồn, tức 2,90 ms ở 44,1 kHz và 2,67 ms ở 48 kHz. Khảo sát ban đầu đề xuất thử FIR/polyphase và đo CPU, pin, RAM, độ trễ thật cùng chất lượng VAD. Chưa có số đo chi phí thiết bị ở đây.
 
 Với 10 giây đầu `test/clean/000.wav`, tạo tín hiệu 44,1/48 kHz bằng nội suy tuyến tính từ 16 kHz rồi hạ mẫu; SNR so tín hiệu 16 kHz gốc lần lượt box 21,52/21,46 dB và FIR 28,26/29,10 dB. Ở 16 kHz cả hai cho đúng mẫu gốc. Đây là tín hiệu tăng tần số tổng hợp, không có nội dung tự nhiên trên 8 kHz và không đại diện cho mic 44,1/48 kHz.
 
@@ -172,6 +172,41 @@ python reference/diagnose_resampler.py
 ```
 
 Sai khác xác suất và danh sách sự kiện từng bản lưu trong `data/public/eval/resampler_diagnostic.json` (chỉ lưu cục bộ). Không có audio nào được gửi ra ngoài máy.
+
+### FIR polyphase streaming trong Android
+
+Đã thay lọc hộp trong `PcmFrameAssembler.kt` bằng FIR sinc nhân quả cửa sổ Blackman, cutoff 7 kHz. Đặt `D = ceil(0,0015 × Fs)` mẫu nguồn và dùng `2D + 2` hệ số mỗi pha, kể cả phần zero ở biên. Với pha phân số `p`, hệ số tại tap `k` có `x = k - D - p`, là tích của sinc low-pass tại `x` với cửa sổ `0,42 + 0,5 cos(πx/D) + 0,08 cos(2πx/D)` khi `|x| ≤ D`, bằng zero ngoài khoảng đó. Chuẩn hóa mỗi pha để tổng hệ số bằng 1. Bảng pha có bước 1/160, đủ biểu diễn chính xác các pha ở 44,1 kHz. 48 kHz chỉ sử dụng pha 0. Các tỷ lệ khác được nội suy giữa hai pha lân cận nếu cần. Bảng hệ số và bộ đệm vòng được cấp phát một lần mỗi stream.
+
+| Input | Hệ số mỗi pha | Độ trễ nhóm |
+|---|---:|---:|
+| 16 kHz | Đi thẳng | 0 ms |
+| 44,1 kHz | 136 | 67 mẫu nguồn / 1,519 ms |
+| 48 kHz | 146 | 72 mẫu nguồn / 1,500 ms |
+
+Mẫu đầu ra thứ `m` tương ứng với thời điểm `m / 16000` giây, giữ độ trễ FIR nêu trên trong tín hiệu. Chỉ phát mẫu khi đã nhận đủ chu kỳ đầu ra, giữ pha bằng số nguyên để tránh drift. Lịch sử bắt đầu bằng zero. Tại EOF, đệm phần chu kỳ dở dang rồi đệm frame 512 mẫu, giữ đúng số mẫu trước đệm frame là `ceil(N × 16000 / Fs)`. Phần đuôi FIR sau thời lượng stream không được phát. Độ trễ nhóm không bao gồm thời gian gom frame và inference.
+
+**Mô phỏng Python 3.12 / NumPy 1.26.4.** Tái tạo công thức hệ số, lịch lấy mẫu, bộ đệm vòng, tích lũy pha và đệm EOF của Kotlin, với hệ số và tích lũy double, đầu ra float32. Tín hiệu sin PCM16 dài 2 giây, biên độ 0,5. Đo biên độ bằng phép chiếu sin/cos trên 16.000 mẫu đầu ra, bắt đầu từ mẫu số 512 (chỉ số từ 0) sau quá độ khởi tạo. Số âm biểu thị suy giảm.
+
+| Input | Tần số nguồn → đầu ra | Gain mô phỏng (dB) |
+|---|---|---:|
+| 44,1 kHz | 1 kHz → 1 kHz | +0,000087 |
+| 44,1 kHz | 6 kHz → 6 kHz | −0,000996 |
+| 44,1 kHz | 10 kHz → 6 kHz alias | −93,29 |
+| 44,1 kHz | 12 kHz → 4 kHz alias | −107,11 |
+| 48 kHz | 1 kHz → 1 kHz | +0,000090 |
+| 48 kHz | 6 kHz → 6 kHz | −0,001114 |
+| 48 kHz | 10 kHz → 6 kHz alias | −101,15 |
+| 48 kHz | 12 kHz → 4 kHz alias | −105,69 |
+
+Mô phỏng đạt tiêu chí suy giảm 12 kHz ít nhất 50 dB và sai lệch biên độ 1 kHz dưới 0,5 dB. Kiểm tra trực tiếp đáp ứng tần số của hệ số ở 48 kHz cho kết quả −105,69 dB tại 12 kHz và +0,000072 dB tại 1 kHz. Mô phỏng cũng cho kết quả float32 giống hệt giữa cả khối, chunk thay đổi kích thước và chunk một mẫu ở 16/22,05/32/44,1/48 kHz. Đã kiểm số mẫu, DC ở trạng thái xác lập, đỉnh đáp ứng xung ở 48 kHz và EOF dở dang.
+
+**Kiểm thử Kotlin.** Đã bổ sung unit test biên độ 1 kHz, alias 12 kHz, độ trễ nhóm, DC, passthrough, chia chunk, drift và EOF. Chưa build/chạy unit test Kotlin do không tìm thấy Gradle và Java trên PATH, đồng thời repo chưa có Gradle wrapper. Khi có môi trường build, chạy từ thư mục `android`:
+
+```powershell
+gradle :vad:testDebugUnitTest --tests com.example.vad.PcmFrameAssemblerTest
+```
+
+Chưa đo CPU, pin, bộ nhớ, độ trễ đầu-cuối và chất lượng VAD tiếng Việt của FIR mới trên điện thoại.
 
 ## Giai đoạn 1 — Tối ưu model VAD
 
