@@ -1,4 +1,7 @@
-﻿import numpy as np
+﻿import json
+from pathlib import Path
+
+import numpy as np
 import pytest
 from hysteresis import VadEventDetector
 from vad_reference import VadReference
@@ -37,3 +40,45 @@ def test_real_model():
     assert np.any(model.state != 0)
     model.reset()
     assert not model.state.any() and not model.context.any()
+
+
+def test_hysteresis_json_vectors():
+    vector_dir = Path(__file__).resolve().parents[1] / "testvectors" / "hysteresis"
+    vectors = sorted(vector_dir.glob("*.json"))
+    assert vectors, "no hysteresis test vectors found"
+    for vector_path in vectors:
+        vector = json.loads(vector_path.read_text(encoding="utf-8"))
+        detector = VadEventDetector(**vector["parameters"])
+        actual = [
+            {"frame": frame, "event": event}
+            for frame, probability in enumerate(vector["probabilities"])
+            if (event := detector.feed(probability)) is not None
+        ]
+        assert actual == vector["events"], vector_path.name
+
+
+def test_hysteresis_float32_threshold_edges_and_interrupted_runs():
+    start = np.float32(0.5)
+    end = np.float32(0.35)
+    params = dict(start_threshold=0.5, end_threshold=0.35, min_speech_frames=3, min_silence_frames=3)
+    detector = VadEventDetector(**params)
+    below_start = float(np.nextafter(start, np.float32(-np.inf)))
+    below_end = float(np.nextafter(end, np.float32(-np.inf)))
+    probabilities = [below_start, start, start, start, end, below_end, below_end, below_end]
+    events = [(i, event) for i, p in enumerate(probabilities) if (event := detector.feed(float(p)))]
+    assert events == [(3, "SPEECH_START"), (7, "SPEECH_END")]
+
+    detector.reset()
+    for probability in [start, start]:
+        assert detector.feed(float(probability)) is None
+    detector.reset()
+    assert detector.feed(float(start)) is None
+    assert detector.feed(float(start)) is None
+    assert detector.feed(float(start)) == "SPEECH_START"
+
+
+def test_custom_thresholds_and_decimal_probabilities():
+    detector = VadEventDetector(start_threshold=0.6, end_threshold=0.2, min_speech_frames=2, min_silence_frames=2)
+    probabilities = [0.5999999, 0.6, 0.6, 0.20000001, 0.19999999, 0.19999999]
+    events = [(i, event) for i, p in enumerate(probabilities) if (event := detector.feed(p))]
+    assert events == [(2, "SPEECH_START"), (5, "SPEECH_END")]
