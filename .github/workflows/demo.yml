@@ -50,7 +50,7 @@ jobs:
           arch: x86_64
           script: bash android/sample/demo/capture.sh
       - name: Create demo GIF
-        run: ffmpeg -y -i docs/images/app-demo.mp4 -vf "fps=8,scale=320:-1:flags=lanczos" docs/images/app-demo.gif
+        run: ffmpeg -y -i docs/images/app-demo.mp4 -vf "fps=8,scale=320:-1:flags=lanczos,split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse" docs/images/app-demo.gif
       - name: Publish demo assets
         env:
           GH_TOKEN: ${{ github.token }}

@@ -26,7 +26,7 @@ class ReplayActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val pad = (24 * resources.displayMetrics.density).toInt()
-        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
+        root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; fitsSystemWindows = true; setPadding(pad, pad, pad, pad) }
         val notice = TextView(this).apply { text = "REPLAY TỪ FILE - KHÔNG PHẢI MIC"; textSize = 24f }
         status = TextView(this).apply { textSize = 32f }
         probability = TextView(this).apply { textSize = 22f }
