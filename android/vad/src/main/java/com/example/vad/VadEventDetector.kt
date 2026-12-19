@@ -19,10 +19,11 @@ class VadEventDetector(
     private var count = 0
 
     fun feed(probability: Float): VadEvent? {
-        require(probability.isFinite() && probability in 0f..1f)
+        require(probability.isFinite() && probability >= 0f && probability <= 1f)
         val qualifies = if (speech) probability < endThreshold else probability >= startThreshold
         count = if (qualifies) count + 1 else 0
-        if (count < if (speech) minSilenceFrames else minSpeechFrames) return null
+        val limit = if (speech) minSilenceFrames else minSpeechFrames
+        if (count < limit) return null
         count = 0
         speech = !speech
         return if (speech) VadEvent.SpeechStart else VadEvent.SpeechEnd

@@ -4,49 +4,124 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.res.AssetManager
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.FloatBuffer
-import java.nio.LongBuffer
 
-/** One instance per audio stream. Not thread-safe. */
-class SileroVad private constructor(private val env: OrtEnvironment, private val session: OrtSession) : AutoCloseable {
-    private var state = FloatArray(256)
-    private var context = FloatArray(64)
+/** One instance per audio stream. Calls must be serialized by the caller. */
+class SileroVad private constructor(private val model: ModelSession) : AutoCloseable {
+    private val session = model.session
+    private val audio = floatBuffer(576)
+    private val state = floatBuffer(256)
+    private val nextState = floatBuffer(256)
+    private val probability = floatBuffer(1)
+    private val tensors = mutableListOf<OnnxTensor>()
+    private val inputs: Map<String, OnnxTensor>
+    private val outputs: Map<String, OnnxTensor>
+    private var closed = false
 
-    constructor(modelPath: String) : this(OrtEnvironment.getEnvironment(), modelPath)
-    private constructor(env: OrtEnvironment, path: String) : this(env, OrtSession.SessionOptions().use { env.createSession(path, it) })
+    init {
+        try {
+            val env = model.env
+            val rate = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asLongBuffer()
+            rate.put(0, 16000L)
+            inputs = mapOf(
+                "input" to OnnxTensor.createTensor(env, audio, longArrayOf(1, 576)).also { tensors.add(it) },
+                "state" to OnnxTensor.createTensor(env, state, longArrayOf(2, 1, 128)).also { tensors.add(it) },
+                "sr" to OnnxTensor.createTensor(env, rate, longArrayOf()).also { tensors.add(it) },
+            )
+            outputs = mapOf(
+                "output" to OnnxTensor.createTensor(env, probability, longArrayOf(1, 1)).also { tensors.add(it) },
+                "stateN" to OnnxTensor.createTensor(env, nextState, longArrayOf(2, 1, 128)).also { tensors.add(it) },
+            )
+        } catch (failure: Throwable) {
+            close()
+            throw failure
+        }
+    }
+
+    constructor(modelPath: String) : this(openSession { env, options ->
+        env.createSession(modelPath, options)
+    })
 
     fun process(frame: FloatArray): Float {
+        check(!closed)
         validateFrame(frame)
-        val input = context + frame
-        OnnxTensor.createTensor(env, FloatBuffer.wrap(input), longArrayOf(1, 576)).use { audio ->
-            OnnxTensor.createTensor(env, FloatBuffer.wrap(state), longArrayOf(2, 1, 128)).use { memory ->
-                OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(16000)), longArrayOf()).use { rate ->
-                    session.run(mapOf("input" to audio, "state" to memory, "sr" to rate)).use { result ->
-                        val probability = (result[0].value as Array<FloatArray>)[0][0]
-                        val next = result[1].value as Array<Array<FloatArray>>
-                        val nextState = next.flatMap { layer -> layer.flatMap { it.asIterable() } }.toFloatArray()
-                        check(probability.isFinite() && probability in 0f..1f && nextState.size == 256)
-                        state = nextState
-                        context = frame.copyOfRange(448, 512)
-                        return probability
-                    }
-                }
+        for (i in frame.indices) {
+            audio.put(64 + i, frame[i])
+        }
+
+        // Pinned outputs write directly into reusable buffers.
+        session.run(inputs, outputs).use {
+            val p = probability.get(0)
+            check(p.isFinite() && p >= 0f && p <= 1f)
+            check((0 until 256).all { nextState.get(it).isFinite() }) { "Invalid model state" }
+            for (i in 0 until 256) {
+                state.put(i, nextState.get(i))
+            }
+            for (i in 0 until 64) {
+                audio.put(i, frame[448 + i])
+            }
+            return p
+        }
+    }
+
+    fun reset() {
+        check(!closed)
+        for (i in 0 until 256) state.put(i, 0f)
+        for (i in 0 until 64) audio.put(i, 0f)
+    }
+
+    override fun close() {
+        if (closed) return
+        closed = true
+        try {
+            for (tensor in tensors.asReversed()) tensor.close()
+        } finally {
+            try {
+                session.close()
+            } finally {
+                model.options.close()
             }
         }
     }
-    fun reset() { state.fill(0f); context.fill(0f) }
-    override fun close() { session.close() }
+
+    private class ModelSession(
+        val env: OrtEnvironment,
+        val options: OrtSession.SessionOptions,
+        val session: OrtSession,
+    )
 
     companion object {
+        private fun floatBuffer(size: Int): FloatBuffer =
+            ByteBuffer.allocateDirect(size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+
+        private fun openSession(
+            create: (OrtEnvironment, OrtSession.SessionOptions) -> OrtSession,
+        ): ModelSession {
+            val env = OrtEnvironment.getEnvironment()
+            val options = OrtSession.SessionOptions()
+            try {
+                options.setIntraOpNumThreads(1)
+                options.setInterOpNumThreads(1)
+                options.addConfigEntry("session.intra_op.allow_spinning", "0")
+                return ModelSession(env, options, create(env, options))
+            } catch (failure: Throwable) {
+                options.close()
+                throw failure
+            }
+        }
+
         fun fromAsset(assets: AssetManager, name: String): SileroVad {
             val bytes = assets.open(name).use { it.readBytes() }
-            val env = OrtEnvironment.getEnvironment()
-            val session = OrtSession.SessionOptions().use { env.createSession(bytes, it) }
-            return SileroVad(env, session)
+            return SileroVad(openSession { env, options -> env.createSession(bytes, options) })
         }
+
         internal fun validateFrame(frame: FloatArray) {
             require(frame.size == 512) { "Expected 512 samples" }
-            require(frame.all { it.isFinite() && it in -1f..1f }) { "Samples must be finite and in [-1, 1]" }
+            require(frame.all { it.isFinite() && it >= -1f && it <= 1f }) {
+                "Samples must be finite and in [-1, 1]"
+            }
         }
     }
 }

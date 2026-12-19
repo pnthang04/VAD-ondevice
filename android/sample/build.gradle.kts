@@ -1,13 +1,44 @@
-plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
-android { namespace = "com.example.vad.sample"; compileSdk = 35
-    defaultConfig { applicationId = "com.example.vad.sample"; minSdk = 23; targetSdk = 35; versionCode = 1; versionName = "1.0" }
-    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+﻿plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.example.vad.sample"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "com.example.vad.sample"
+        minSdk = 24
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
     kotlinOptions { jvmTarget = "17" }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/modelAssets"))
 }
+
+val modelFile = rootProject.file("../models/silero_vad.onnx")
 val copyVadModel by tasks.registering(Sync::class) {
-    from(rootProject.file("../models/silero_vad.onnx"))
+    from(modelFile)
     into(layout.buildDirectory.dir("generated/modelAssets"))
 }
-tasks.named("preBuild").configure { dependsOn(copyVadModel) }
-dependencies { implementation(project(":vad")) }
+
+// Fail even if Sync would otherwise be skipped for a missing source file.
+tasks.named("preBuild").configure {
+    dependsOn(copyVadModel)
+    doLast {
+        check(modelFile.isFile) { "Missing model: ${modelFile.absolutePath}" }
+    }
+}
+
+dependencies {
+    implementation(project(":vad"))
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test:rules:1.6.1")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+}
