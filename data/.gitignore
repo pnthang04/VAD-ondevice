@@ -1,0 +1,5 @@
+# Keep private recordings, labels, and related metadata out of Git.
+*
+!*/
+!/.gitignore
+!/vi/README.md
