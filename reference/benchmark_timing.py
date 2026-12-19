@@ -76,7 +76,7 @@ def measurements(config):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT / 'docs/reports/stage-1-timing.json')
+    parser.add_argument('--output', type=Path, default=ROOT / 'data/results/stage-1-timing.json')
     parser.add_argument('--worker', help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.worker:

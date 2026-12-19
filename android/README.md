@@ -47,6 +47,6 @@ AudioRecord ưu tiên PCM16 mono 16 kHz, sau đó thử 48 kHz và 44.1 kHz. Ph�
 
 ## Xử lý frame trực tiếp
 
-Dùng SileroVad(modelPath) hoặc SileroVad.fromAsset(assets, "silero_vad.onnx"). Hàm process(frame) nhận FloatArray đúng 512 mẫu mono 16 kHz đã chuẩn hóa trong [-1, 1]. Mỗi stream dùng một instance trên một thread. Gọi reset() khi bắt đầu stream mới và close() khi kết thúc. VadEventDetector cung cấp hysteresis theo ngưỡng trong core/spec.md, có thể truyền tham số khi khởi tạo.
+Dùng SileroVad(modelPath) hoặc SileroVad.fromAsset(assets, "silero_vad.onnx"). Hàm process(frame) nhận FloatArray đúng 512 mẫu mono 16 kHz đã chuẩn hóa trong [-1, 1]. Mỗi stream dùng một instance trên một thread. Gọi reset() khi bắt đầu stream mới và close() khi kết thúc. VadEventDetector cung cấp hysteresis theo ngưỡng trong docs/spec.md, có thể truyền tham số khi khởi tạo.
 
 Cần CI xác nhận build và test JVM. Cần thiết bị thật để đo độ trễ, CPU, pin, thử thu âm và đánh giá chất lượng resample trên tiếng Việt.

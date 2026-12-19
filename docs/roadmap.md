@@ -4,13 +4,25 @@
 
 - **Giả định sản phẩm:** SDK VAD cho lập trình viên tích hợp vào ứng dụng ghi chú giọng nói, điều khiển bằng giọng nói hoặc hội thoại. App mẫu Android giúp thử trực tiếp và chẩn đoán chất lượng. SDK phát hiện mọi giọng nói nghe được, kể cả giọng nền. Phạm vi đầu tiên là tiếng Việt, chạy foreground, offline hoàn toàn.
 - **Giả định nền tảng:** Android trước (API 24 hiện tại, ưu tiên máy arm64 phổ thông và tầm trung), cung cấp AAR và APK mẫu. iOS triển khai sau khi Android đạt chất lượng sản phẩm. Người dùng cần xác nhận phân khúc thiết bị, hình thức phân phối và trường hợp sử dụng chính.
-- Giữ hợp đồng [core/spec.md](../../core/spec.md): mono 16 kHz, frame 512 mẫu/32 ms, xác suất và sự kiện bắt đầu/kết thúc speech, state/context theo stream. Giữ mặc định 0,50/0,35, min speech 96 ms, min silence 320 ms cho đến khi có bằng chứng trên nhãn thủ công. Mọi thay đổi hợp đồng cần ghi Changelog và đồng bộ reference, Android, iOS cùng test vector liên quan.
+- Giữ hợp đồng [docs/spec.md](spec.md): mono 16 kHz, frame 512 mẫu/32 ms, xác suất và sự kiện bắt đầu/kết thúc speech, state/context theo stream. Giữ mặc định 0,50/0,35, min speech 96 ms, min silence 320 ms cho đến khi có bằng chứng trên nhãn thủ công. Mọi thay đổi hợp đồng cần ghi Changelog và đồng bộ reference, Android, iOS cùng test vector liên quan.
 
 ### Hiện trạng
 
-- [v1.0.0](../releases/v1.0.0.md) là POC. Working tree hiện có mã thu mic, resample, test và CI Android/iOS. Các mục [v1.1.0](../releases/v1.1.0-checklist.md) vẫn cần bằng chứng build, test và thiết bị thật.
-- [Đánh giá tiếng Việt](../evaluation-vi.md) ghi nhận 32 test Python đạt. F1 trên nhãn tổng hợp là 84,58% với mặc định và 89,65% với cấu hình 0,25/0,15/480 ms, kèm đánh đổi FAR tăng từ 1,45% lên 10,20%. Delay thay đổi nhiều theo cách chọn biên RMS. Chưa có nhãn nghe thủ công và chưa đo hiệu năng điện thoại.
-- [Khảo sát resampler](../resampler-evaluation.md) cho thấy tín hiệu 12 kHz ở 48 kHz bị alias xuống 4 kHz với suy giảm −9,54 dB (box) và −71,41 dB (FIR đối chứng). Đây là mô phỏng Python. Cần thử nghiệm Kotlin streaming và đo chi phí thật trước khi quyết định thay thế.
+- [v1.0.0](releases.md#v100--proof-of-concept) là POC. Working tree hiện có mã thu mic, resample, test và CI Android/iOS. Các mục [v1.1.0](releases.md) vẫn cần bằng chứng build, test và thiết bị thật.
+- [Đánh giá tiếng Việt](evaluation.md) ghi nhận 32 test Python đạt. F1 trên nhãn tổng hợp là 84,58% với mặc định và 89,65% với cấu hình 0,25/0,15/480 ms, kèm đánh đổi FAR tăng từ 1,45% lên 10,20%. Delay thay đổi nhiều theo cách chọn biên RMS. Chưa có nhãn nghe thủ công và chưa đo hiệu năng điện thoại.
+- [Khảo sát resampler](evaluation.md#khảo-sát-resampler-android) cho thấy tín hiệu 12 kHz ở 48 kHz bị alias xuống 4 kHz với suy giảm −9,54 dB (box) và −71,41 dB (FIR đối chứng). Đây là mô phỏng Python. Cần thử nghiệm Kotlin streaming và đo chi phí thật trước khi quyết định thay thế.
+
+### Công nghệ
+
+| Hạng mục | Chọn | Lý do |
+|---|---|---|
+| Model | Silero VAD (ONNX, MIT) | Nhỏ (~2 MB), chính xác, chạy tốt trên CPU di động |
+| Runtime | ONNX Runtime Mobile | Có SDK cho cả Android và iOS |
+| Android | Kotlin | Ngôn ngữ chính của Android |
+| iOS | Swift | Ngôn ngữ chính của iOS |
+| Chuẩn kiểm thử | Python reference + test vector | Đảm bảo Android/iOS cho kết quả khớp nhau |
+
+Mục tiêu parity Android/iOS là sai khác xác suất dưới 1e-3 trên test vector.
 
 ## 2. Tiêu chí Android dùng được
 
@@ -20,14 +32,14 @@ Các con số dưới đây là **mục tiêu nghiệm thu đề xuất**, chờ
 |---|---|
 | Dữ liệu | Tối thiểu 30 người nói (mỗi giọng Bắc/Trung/Nam ≥ 10), 180 phút bản thu điện thoại có nhãn thủ công, ≥ 25% thời lượng non-speech. Test giữ riêng ≥ 10 người và ≥ 60 phút, đủ ba vùng giọng, phòng yên, quán cà phê, đường phố, có bản chỉ chứa tiếng nền. |
 | Độ chính xác | Trên test giữ riêng, F1 theo frame ≥ 0,85, Miss = FN/(TP+FN) ≤ 15%, FAR = FP/(FP+TN) ≤ 15%, phát hiện ≥ 95% vùng speech. Báo cáo cả micro toàn tập, theo vùng giọng, môi trường và số mẫu từng nhóm. Miss/FAR từng nhóm chính ≤ 25% (chỉ tính khi có mẫu số; thiếu mẫu phải thu bổ sung). |
-| Độ trễ | Model + hysteresis p95 < 5 ms/frame trên máy tầm trung (mục tiêu trong PLAN.md); tổng xử lý resample + inference + hysteresis p99 < 32 ms trên mọi máy mục tiêu, không tràn hàng đợi. Từ onset/offset nhãn thủ công đến callback thật, p95 bắt đầu ≤ 300 ms, kết thúc ≤ 800 ms, trong các vùng ghép đúng sự kiện và chưa kết thúc stream. Báo cáo thêm vùng bị bỏ sót, khởi phát sớm và báo nhầm; không bỏ các lỗi đó khỏi chỉ số chính xác. |
+| Độ trễ | Model + hysteresis p95 < 5 ms/frame trên máy tầm trung (mục tiêu trong docs/roadmap.md); tổng xử lý resample + inference + hysteresis p99 < 32 ms trên mọi máy mục tiêu, không tràn hàng đợi. Từ onset/offset nhãn thủ công đến callback thật, p95 bắt đầu ≤ 300 ms, kết thúc ≤ 800 ms, trong các vùng ghép đúng sự kiện và chưa kết thúc stream. Báo cáo thêm vùng bị bỏ sót, khởi phát sớm và báo nhầm; không bỏ các lỗi đó khỏi chỉ số chính xác. |
 | CPU/RAM | Khi chạy liên tục 30 phút, CPU tiến trình trung bình ≤ 15% công suất một lõi trên máy tầm trung và ≤ 25% trên máy phổ thông. RAM PSS tăng ≤ 100 MiB so với tiến trình host khi tắt VAD, không tăng dần sau các chu kỳ start/stop. |
 | Pin | Chạy A/B ít nhất 3 lần, mỗi lần 60 phút, cùng máy, mức sáng, mạng, nhiệt độ, âm thanh và cấu hình nguồn. Độ hao trung bình của mic + VAD tăng ≤ 3 điểm phần trăm dung lượng pin/giờ so với host idle tương ứng, báo cáo độ phân giải và phương sai phép đo. |
 | Kích thước | Phần tăng kích thước tải xuống của bản release ARM64 (model + runtime + SDK) ≤ 20 MiB so với cùng host không VAD. Báo cáo riêng AAR, APK/AAB theo ABI và dung lượng cài đặt. |
 | Ổn định | 0 crash/ANR, 0 lỗi stream ngoài kịch bản lỗi chủ động, 0 mất frame không báo lỗi trong 100 vòng start/stop và 2 giờ chạy liên tục trên mỗi máy mục tiêu. Test từ chối/thu hồi quyền mic, mic bận, đổi nguồn audio, đưa app ra nền, dừng giữa frame và giải phóng tài nguyên. |
 | Tương thích và riêng tư | Mọi vector chung cho xác suất sai khác < 1e-3, sự kiện đúng frame, cùng input/reset cho output nhất quán; EOF và gián đoạn theo spec. Chạy được khi mất mạng/chế độ máy bay, không gửi audio, không ghi audio/nhãn vào log hay telemetry. |
 
-Phương pháp đo chung cho từng bản ứng viên: lưu SHA commit/model, cấu hình ngưỡng, phiên bản runtime, ABI, máy/OS, mic/sample rate, số lần chạy, thời lượng, trạng thái nhiệt/pin và kết quả thô ở máy cục bộ. Chốt tối thiểu ba máy Android thật (ít nhất một phổ thông, một tầm trung và một đời OS khác; có máy ở API thấp nhất cam kết). Dùng timestamp audio và đồng hồ monotonic chung, tính cả thu mic, resample, xếp hàng và callback cho độ trễ đầu-cuối. Khi so với nhãn, tính trạng thái cuối mỗi frame 32 ms và dùng trung điểm phần audio thực theo hướng dẫn [data/vi/README.md](../../data/vi/README.md). Mẫu thiếu, chỉ số không xác định hoặc phép đo chưa đủ độ phân giải cần được bổ sung trước khi duyệt mốc.
+Phương pháp đo chung cho từng bản ứng viên: lưu SHA commit/model, cấu hình ngưỡng, phiên bản runtime, ABI, máy/OS, mic/sample rate, số lần chạy, thời lượng, trạng thái nhiệt/pin và kết quả thô ở máy cục bộ. Chốt tối thiểu ba máy Android thật (ít nhất một phổ thông, một tầm trung và một đời OS khác; có máy ở API thấp nhất cam kết). Dùng timestamp audio và đồng hồ monotonic chung, tính cả thu mic, resample, xếp hàng và callback cho độ trễ đầu-cuối. Khi so với nhãn, tính trạng thái cuối mỗi frame 32 ms và dùng trung điểm phần audio thực theo hướng dẫn [docs/data.md](../docs/data.md). Mẫu thiếu, chỉ số không xác định hoặc phép đo chưa đủ độ phân giải cần được bổ sung trước khi duyệt mốc.
 
 ## 3. Milestone theo thứ tự
 
@@ -51,32 +63,32 @@ Các task cùng nhóm **∥** được phép chạy song song khi đã đủ ph�
 | A2 / P1 | tester | `I/RealtimeVadInstrumentedTest.kt`, `ST/RealtimeVadInstrumentedTest.kt` | Kiểm tra model thật, EOF, lỗi/stop, start lại và giải phóng mic; CI chạy test đã cập nhật. | — / ∥1 |
 | A3 / P1 | ai | `docs/product/licenses.md` (mới) | Kiểm kê SHA/revision, giấy phép và notice model/runtime/data, quyền phân phối chưa rõ phải có người xử lý. | — / ∥1 |
 | A4 / P1 | release | `docs/releases/v1.1.0-checklist.md` | Ghi liên kết CI/artifact, review độc lập và kết quả smoke test offline máy thật, đánh dấu đúng mục đã có bằng chứng. | A1, A2, A3, U1 |
-| B1 / P2 | ai | `data/vi/README.md`, `data/vi/.gitignore` (mới nếu cần) | Quy trình thu/gán nhãn, nhãn âm đầu/cuối, tiếng nền, quy tắc dev/test theo mã người nói, đồng ý thu và giữ cục bộ. | — / ∥1 |
+| B1 / P2 | ai | `docs/data.md`, `data/vi/.gitignore` (mới nếu cần) | Quy trình thu/gán nhãn, nhãn âm đầu/cuối, tiếng nền, quy tắc dev/test theo mã người nói, đồng ý thu và giữ cục bộ. | — / ∥1 |
 | B2 / P2 | ai | `reference/evaluate.py`, `reference/test_evaluate.py` | Xuất F1/Miss/FAR, recall vùng, phân vị onset/offset và báo cáo theo nhóm từ kết quả Python hoặc Android (xác suất/sự kiện theo frame và timestamp); test biên nhãn và vùng không phát hiện. | B1 / ∥2 |
 | B3 / P2 | be | `K/RealtimeVad.kt` | Đo timestamp capture → frame → callback, queue/frame drop, giữ API tương thích; timestamp và thống kê không chứa PCM. | P1 / ∥2 |
 | B4 / P2 | tester | `I/VadBenchmarkTest.kt` (mới), `android/vad/src/androidTest/AndroidManifest.xml` nếu cần | Harness đo frame, CPU/RAM, vòng start/stop và lỗi, xuất số liệu cục bộ; chạy được trên thiết bị mục tiêu. | B3, U1 / ∥3 |
 | B4a / P2 | tester | `I/VadReplayTest.kt` (mới) | Replay WAV 16/44,1/48 kHz qua assembler, model và detector thực trên Android; xuất frame, sự kiện, timestamp theo mẫu để B2 chấm nhãn đồng bộ. Audio đưa vào thiết bị cục bộ, không đưa vào artifact/CI. | B2, U1 / ∥3 |
-| B5 / P2 | ai | `reference/diagnose_resampler.py`, `docs/resampler-evaluation.md` | Chọn ứng viên FIR/polyphase causal từ dev, báo cáo dải thông/chặn, độ trễ nhóm và chất lượng tiếng Việt có nhãn. | B2, U2 / ∥3 |
-| B6 / P2 | release | `docs/releases/android-baseline.md` (mới) | Tổng hợp baseline trên dev và ma trận máy, CPU/pin/RAM, kích thước, crash/ANR, SHA và log đo, chỉ rõ mục tiêu hụt. | B4, B4a, B5, U1, U2, U3 |
+| B5 / P2 | ai | `reference/diagnose_resampler.py`, `docs/evaluation.md` | Chọn ứng viên FIR/polyphase causal từ dev, báo cáo dải thông/chặn, độ trễ nhóm và chất lượng tiếng Việt có nhãn. | B2, U2 / ∥3 |
+| B6 / P2 | release | `docs/releases.md` | Tổng hợp baseline trên dev và ma trận máy, CPU/pin/RAM, kích thước, crash/ANR, SHA và log đo, chỉ rõ mục tiêu hụt. | B4, B4a, B5, U1, U2, U3 |
 | C1 / P3 | be | `K/PcmFrameAssembler.kt` | Hiện thực ứng viên streaming nếu có triển vọng; passthrough 16 kHz, giữ pha khi chia chunk, đúng số mẫu/EOF, không cấp phát thừa theo frame. | B5 / ∥4 |
 | C2 / P3 | tester | `T/PcmFrameAssemblerTest.kt` | Đo Kotlin ở 44,1/48 kHz: suy hao ≤ 1 dB ở 1/6 kHz, alias 10/12 kHz ≤ −40 dB (mục tiêu ứng viên), chunk bất kỳ, reset, EOF, không drift. Chỉ chọn ứng viên nếu chất lượng và chi phí thiết bị đạt. | B5 / ∥4 (viết test, chạy sau C1) |
-| C3 / P3 | ai | `reference/tune_eval.py`, `docs/evaluation-vi.md` | Quét dev giữa mặc định và các ứng viên, bao gồm 0,25/0,15/480 ms; so Miss, FAR, độ trễ từng nhóm và chọn cấu hình có căn cứ. | P2, B2, C1–C2 nếu đổi resampler / ∥5 |
+| C3 / P3 | ai | `reference/tune_eval.py`, `docs/evaluation.md` | Quét dev giữa mặc định và các ứng viên, bao gồm 0,25/0,15/480 ms; so Miss, FAR, độ trễ từng nhóm và chọn cấu hình có căn cứ. | P2, B2, C1–C2 nếu đổi resampler / ∥5 |
 | C4 / P3 | tester | `I/VadBenchmarkTest.kt`, `T/VectorTest.kt` | So box và ứng viên trên máy thật bằng cùng audio/config; kiểm tra parity, pin/CPU/latency và ổn định theo mục 2. | C1, C2, U1 / ∥5 |
 | C5 / P3 | be | `K/SileroVad.kt`, `K/RealtimeVad.kt`, `K/VadEventDetector.kt` (mỗi lỗi giao riêng) | Sửa nút thắt đo được, chốt resampler/config đã chọn; chạy lại test, không đổi hợp đồng tùy tiện. Nếu không có nút thắt thì bỏ task tương ứng. | C3, C4 |
 | C6 / P3 | fe | `S/java/com/example/vad/sample/MainActivity.kt`, `S/AndroidManifest.xml` | UI tiếng Việt thể hiện mic/quyền, trạng thái, lỗi và dừng an toàn theo lifecycle; hiển thị thống kê độ trễ rõ nghĩa, dùng API SDK. | B3 / ∥4 |
 | C7 / P3 | tester | `ST/RealtimeVadInstrumentedTest.kt`, `T/VadTest.kt` | Test lifecycle app, quyền bị từ chối, lỗi mic, EOF và hysteresis biên; CI xanh trên bản tích hợp cuối. | C5, C6 |
-| C8 / P3 | ai | `docs/evaluation-vi.md` | Khóa ứng viên, chấm test thủ công độc lập trên đúng pipeline Android bằng dữ liệu cục bộ, báo cáo đầy đủ mục 2 và sai số thời gian của nhãn. | C3–C7, U2 |
+| C8 / P3 | ai | `docs/evaluation.md` | Khóa ứng viên, chấm test thủ công độc lập trên đúng pipeline Android bằng dữ liệu cục bộ, báo cáo đầy đủ mục 2 và sai số thời gian của nhãn. | C3–C7, U2 |
 | D1 / P4 | be | `android/vad/build.gradle.kts`, `android/vad/src/main/assets/licenses/` (mới), `android/README.md` | Đóng gói AAR/version, model, dependency, notice và API/hướng dẫn tích hợp có thể tái lập; host sạch load offline thành công. | P3, A3, U3 / ∥6 |
 | D2 / P4 | fe | `android/sample/build.gradle.kts`, `S/AndroidManifest.xml`, `S/assets/licenses/` (mới) | APK/AAB release có version/app ID được duyệt, cấu hình không chứa secret, notice và quyền mic đúng, không đóng gói dữ liệu đánh giá. | P3, A3, U3 / ∥6 |
 | D3 / P4 | tester | `I/VadBenchmarkTest.kt`, `ST/RealtimeVadInstrumentedTest.kt` | Bản release chạy host sạch, kiểm tra kích thước theo ABI, offline, toàn bộ ma trận thiết bị và nghiệm thu mục 2. | D1, D2, U1 |
-| D4 / P4 | release | `docs/releases/android-release-checklist.md`, `docs/releases/android-release-notes.md` (mới) | Bằng chứng test release, pilot, phiên bản/hash, giấy phép đóng gói, hướng dẫn hỗ trợ và rollback; phê duyệt trước phát hành. | D3, U3, U4 |
+| D4 / P4 | release | `docs/releases.md` | Bằng chứng test release, pilot, phiên bản/hash, giấy phép đóng gói, hướng dẫn hỗ trợ và rollback; phê duyệt trước phát hành. | D3, U3, U4 |
 | E1 / P5 | be | `ios/Sources/VAD/PcmFrameAssembler.swift` (mới) | Resample streaming về 16 kHz, frame/EOF/reset đúng spec; đối chiếu kết quả với Android ở các sample rate cam kết. | P4 / ∥7 |
 | E1a / P5 | be | `ios/Sources/VAD/RealtimeVad.swift` (mới), `ios/Package.swift`, `ios/README.md` | Luồng mic và vòng đời stream theo spec, đóng gói Swift package và hướng dẫn tích hợp. | E1, U1 |
 | E2 / P5 | tester | `ios/Tests/VADTests/RealtimeVadTests.swift` (mới), `ios/Tests/VADTests/TestVectorsTests.swift` | Test parity và vòng đời từng luồng, đo trên iPhone thật với nhãn tiếng Việt. | P4 / ∥7 (viết test, chạy sau E1a) |
 | E3 / P5 | be | `.github/workflows/ios.yml`, `ios/prepare-test-resources.sh` | CI macOS/simulator/build iOS device xanh, tài nguyên thực có mặt và test không bị bỏ qua. | E1a, E2 |
-| E4 / P5 | release | `docs/releases/ios-release-checklist.md` (mới) | Ghi kết quả nghiệm thu trên iPhone và duyệt phân phối. | E3, U1, U3, U4 |
+| E4 / P5 | release | `docs/releases.md` | Ghi kết quả nghiệm thu trên iPhone và duyệt phân phối. | E3, U1, U3, U4 |
 
-Nếu C3 đề xuất đổi mặc định, sau khi người dùng duyệt, sếp giao từng task cập nhật `core/spec.md` (Changelog), `reference/hysteresis.py`, các test/vector (`testvectors/`), `K/VadEventDetector.kt` và `ios/Sources/VAD/VadEventDetector.swift` cùng test tương ứng. Hoàn thành trước C7/C8. Nếu giữ mặc định, không phát sinh các task đổi ngưỡng. Khi benchmark chỉ ra vấn đề khác, giao từng lỗi kèm file cụ thể, cách tái hiện và phép đo lại.
+Nếu C3 đề xuất đổi mặc định, sau khi người dùng duyệt, sếp giao từng task cập nhật `docs/spec.md` (Changelog), `reference/hysteresis.py`, các test/vector (`testvectors/`), `K/VadEventDetector.kt` và `ios/Sources/VAD/VadEventDetector.swift` cùng test tương ứng. Hoàn thành trước C7/C8. Nếu giữ mặc định, không phát sinh các task đổi ngưỡng. Khi benchmark chỉ ra vấn đề khác, giao từng lỗi kèm file cụ thể, cách tái hiện và phép đo lại.
 
 ## 5. Việc cần người dùng
 
@@ -95,4 +107,4 @@ Nếu C3 đề xuất đổi mặc định, sau khi người dùng duyệt, sế
 | Giấy phép dữ liệu công khai và quyền riêng tư. | FLEURS công bố CC BY 4.0, ESC-10 CC BY 3.0 có nghĩa vụ ghi công theo giấy phép; ESC-50 đầy đủ dùng CC BY-NC 3.0. Chỉ dùng clip nguồn đã kiểm chứng, giữ attribution từng clip và lịch sử biến đổi, rà quyền riêng tư/quyền giọng nói cho mục đích thương mại và huấn luyện nếu có. Bản thu thật cần sự đồng ý phù hợp, lưu cục bộ, không commit/phân phối audio hoặc nhãn. [FLEURS](https://huggingface.co/datasets/google/fleurs), [ESC LICENSE](https://github.com/karolpiczak/ESC-50/blob/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/LICENSE), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). |
 | Phát hành sớm khi mới pass unit test hoặc emulator. | Mỗi mốc đòi bằng chứng đúng bản build, thiết bị thật, review và kiểm tra offline. P4/P5 cần nghiệm thu bản release, giấy phép và người dùng duyệt; lùi mốc nếu thiếu bằng chứng. |
 
-Nguồn nội bộ: [AGENTS.md](../../AGENTS.md), [PLAN.md](../../PLAN.md), [team/BOARD.md](../../team/BOARD.md), [spec](../../core/spec.md), [Android README](../../android/README.md), [iOS README](../../ios/README.md), [nguồn dữ liệu](../../data/public/README.md) và các báo cáo/mục phát hành đã dẫn ở trên.
+Nguồn nội bộ: [AGENTS.md](../AGENTS.md), [Lộ trình](roadmap.md), [Bảng công việc](agents-board.md), [spec](spec.md), [Android README](../android/README.md), [iOS README](../ios/README.md), [nguồn dữ liệu](data.md) và các báo cáo/mục phát hành đã dẫn ở trên.

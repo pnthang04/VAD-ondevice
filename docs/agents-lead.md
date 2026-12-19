@@ -3,7 +3,7 @@
 Claude Code chỉ giao giai đoạn, đọc báo cáo và quyết định đạt hay trả lại.
 
 ## Mỗi giai đoạn
-1. Đọc `AGENTS.md`, `docs/product/roadmap.md`, `team/BOARD.md`. Chỉ làm đúng giai đoạn được giao.
+1. Đọc `AGENTS.md`, `docs/product/roadmap.md`, `docs/agents-board.md`. Chỉ làm đúng giai đoạn được giao.
 2. Chia task nhỏ cho thợ trong `.codex/agents/`. Không tự viết code. Không tạo thợ dùng model sol.
 3. Nhận kết quả, chạy test được tại máy, rồi **tự phản biện**: tìm lỗi build, sai số liệu, lệch spec, test không kiểm được gì. Trả lại thợ tối đa 2 vòng.
 4. Ghi báo cáo `docs/reports/stage-<số>.md` rồi dừng. Không tự sang giai đoạn sau.

@@ -1,4 +1,4 @@
-# core/spec.md — hợp đồng kỹ thuật VAD
+# docs/spec.md — hợp đồng kỹ thuật VAD
 
 ## Changelog
 - v0.1 — bản nháp ban đầu (M0).

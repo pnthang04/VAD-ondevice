@@ -150,7 +150,7 @@ def main():
     parser.add_argument('--data',type=Path,default=DEFAULT_TEST)
     parser.add_argument('--latency-files',type=int,default=3)
     parser.add_argument('--repetitions',type=int,default=3)
-    parser.add_argument('--output',type=Path,default=ROOT/'docs/reports/stage-1-results.json')
+    parser.add_argument('--output',type=Path,default=ROOT/'data/results/stage-1-results.json')
     parser.add_argument('--variants-only', action='store_true', help='Skip extra baseline session configurations')
     parser.add_argument('--models', nargs='+', help='Restrict optimized models by filename stem')
     args=parser.parse_args()
