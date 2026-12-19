@@ -8,6 +8,7 @@ android {
     compileSdk = 35
     defaultConfig {
         minSdk = 24
+        consumerProguardFiles("consumer-rules.pro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/modelAssets"))
@@ -29,6 +30,8 @@ android {
     }
 }
 
+kotlin { explicitApi() }
+
 // Native desktop libraries are required by JVM tests. Keep the Android AAR out
 // of their classpath so there is only one copy of the ONNX Runtime Java API.
 configurations.matching {
@@ -43,6 +46,7 @@ dependencies {
     testImplementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
     testImplementation("com.google.code.gson:gson:2.11.0")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("com.google.code.gson:gson:2.11.0")

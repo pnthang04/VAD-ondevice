@@ -20,6 +20,30 @@ flowchart LR
 
 Lọc nhiễu chỉ là **thử nghiệm dự kiến**. Trước khi thêm cần đo F1 và CPU trên tập tiếng Việt/thiết bị mục tiêu, rồi đánh giá lợi ích và chi phí.
 
+## Vòng đời và gián đoạn SDK Android
+
+```mermaid
+stateDiagram-v2
+  [*] --> Idle
+  Idle --> Running: start()
+  Running --> Stopping: stop() / lỗi capture
+  Stopping --> Idle: giải phóng tài nguyên, onStopped()
+  Idle --> Closed: close()
+  Running --> Closing: close()
+  Stopping --> Closing: close()
+  Closing --> Closed: giải phóng tài nguyên, onStopped()
+```
+
+Một lock bảo vệ chuyển trạng thái và ngăn start trùng. Mỗi stream sở hữu queue, recorder và model riêng. Luồng capture dừng lấy mẫu, hủy callback giám sát, giải phóng recorder rồi đợi inference kết thúc trước khi đóng model. Normal stop xử lý hết queue; lỗi gián đoạn dừng xử lý và bỏ phần chờ. Callback kết thúc đánh dấu thời điểm host có thể bắt đầu stream mới, callback giữa các stream được tuần tự hóa.
+
+SDK giám sát trạng thái thu, quyền và mute hệ thống khoảng mỗi 100 ms; kiểm tra route theo vòng đọc. Android 10+ có thêm callback thu và xác minh trạng thái client silenced. Khi microphone bị chiếm, route đã nhận thay đổi, lỗi đọc hoặc timeout, SDK kết thúc stream bằng mã lỗi và host có thể thử lại. Audio focus phát âm thanh do host quản lý, host gọi `interruptForAudioFocusLoss()` nếu mất focus cần dừng thu. API 24–28 không có trạng thái client silenced riêng của Android 10. Xem [hợp đồng SDK](spec.md#sdk-android-api-24), [chia sẻ audio input](https://developer.android.com/media/platform/sharing-audio-input) và [audio focus](https://developer.android.com/media/optimize/audio-focus).
+
+SDK bật Kotlin explicit API và đóng gói consumer R8/ProGuard rules bảo vệ JNI của ONNX Runtime. CI kiểm tra model và consumer rules trong AAR release. Test thiết bị kiểm tra vòng đời trên recorder thật và đưa trạng thái mic/route giả lập vào cùng đường xử lý của SDK để xác minh lỗi và giải phóng tài nguyên.
+
+### Kiểm tra hiệu năng CI
+
+Instrumentation benchmark dùng model đóng gói và hysteresis, 64 frame warm-up và 512 frame đo trên tín hiệu tổng hợp cố định. Tính p50/p95 thời gian xử lý mỗi frame bằng đồng hồ monotonic, đơn vị microgiây; ghi process PSS, Java heap và native heap allocated theo KiB trước khi load, sau vòng đo khi model còn mở và sau close. Các số bộ nhớ là snapshot toàn tiến trình test, có thể chịu ảnh hưởng của GC/ORT cache. Workflow lấy logcat và in `::notice::Android API 35 x86_64 emulator: ...`. Chỉ số quan sát trên emulator, chưa gồm thu mic/resample/callback và chưa phải phép đo hiệu năng điện thoại thật.
+
 ## Luồng phát triển
 
 ```mermaid

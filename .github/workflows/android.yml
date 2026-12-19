@@ -31,12 +31,21 @@ jobs:
         run: |
           log_file=$(mktemp)
           status=0
-          gradle --no-daemon :sample:assembleDebug :sample:testVadStats :vad:testDebugUnitTest >"$log_file" 2>&1 || status=$?
+          gradle --no-daemon :sample:assembleDebug :sample:testVadStats :vad:assembleRelease :vad:testDebugUnitTest >"$log_file" 2>&1 || status=$?
           cat "$log_file"
           if [ "$status" -ne 0 ]; then
             { grep -E '(^e: |error:|What went wrong|Execution failed|FAILED|AssertionError|XCTAssert|failed -|> Could not)' "$log_file" || tail -n 10 "$log_file"; } | head -n 10 | sed 's/^/::error::/'
           fi
           exit "$status"
+      - name: Verify release AAR contents
+        run: |
+          python3 - <<'PY'
+          from zipfile import ZipFile
+          with ZipFile('android/vad/build/outputs/aar/vad-release.aar') as aar:
+              assert 'assets/silero_vad.onnx' in aar.namelist(), 'Missing model asset'
+              rules = aar.read('proguard.txt').decode()
+              assert 'ai.onnxruntime.**' in rules, 'Missing ONNX Runtime consumer rules'
+          PY
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -48,7 +57,7 @@ jobs:
         with:
           api-level: 35
           arch: x86_64
-          script: cd android && gradle --no-daemon --continue :vad:connectedDebugAndroidTest :sample:connectedDebugAndroidTest
+          script: bash android/ci/run-device-tests.sh
       - name: Report failed device tests
         if: failure() && steps.device_tests.outcome == 'failure'
         run: |

@@ -1,25 +1,35 @@
 package com.example.vad
 
-sealed class VadEvent {
-    data object SpeechStart : VadEvent()
-    data object SpeechEnd : VadEvent()
+/** Event emitted when speech state changes. */
+public sealed class VadEvent {
+    /** Minimum consecutive speech frames reached. */
+    public data object SpeechStart : VadEvent()
+    /** Minimum consecutive silence frames reached. */
+    public data object SpeechEnd : VadEvent()
 }
 
-class VadEventDetector(
+/**
+ * Deterministic hysteresis detector consuming one probability per 32 ms frame.
+ * Thresholds must be finite, between 0 and 1, with end <= start; frame counts must be positive.
+ * Calls are serialized internally; feed probabilities in chronological order.
+ */
+public class VadEventDetector(
     private val startThreshold: Float = 0.5f,
     private val endThreshold: Float = 0.35f,
     private val minSpeechFrames: Int = 3,
     private val minSilenceFrames: Int = 10,
 ) {
     init {
-        require(startThreshold in 0f..1f && endThreshold in 0f..startThreshold)
-        require(minSpeechFrames > 0 && minSilenceFrames > 0)
+        require(startThreshold in 0f..1f && endThreshold in 0f..startThreshold) { "Invalid hysteresis thresholds" }
+        require(minSpeechFrames > 0 && minSilenceFrames > 0) { "Frame counts must be positive" }
     }
     private var speech = false
     private var count = 0
 
-    fun feed(probability: Float): VadEvent? {
-        require(probability.isFinite() && probability >= 0f && probability <= 1f)
+    /** Consumes a finite probability in 0..1; returns a transition or null. */
+    @Synchronized
+    public fun feed(probability: Float): VadEvent? {
+        require(probability.isFinite() && probability in 0f..1f) { "Probability must be finite and in 0..1" }
         val qualifies = if (speech) probability < endThreshold else probability >= startThreshold
         count = if (qualifies) count + 1 else 0
         val limit = if (speech) minSilenceFrames else minSpeechFrames
@@ -28,5 +38,10 @@ class VadEventDetector(
         speech = !speech
         return if (speech) VadEvent.SpeechStart else VadEvent.SpeechEnd
     }
-    fun reset() { speech = false; count = 0 }
+    /** Returns the detector to initial silence state. */
+    @Synchronized
+    public fun reset(): Unit {
+        speech = false
+        count = 0
+    }
 }

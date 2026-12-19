@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import com.example.vad.RealtimeVad
+import com.example.vad.RealtimeVadErrorCode
+import com.example.vad.RealtimeVadException
 import com.example.vad.VadEvent
 import com.example.vad.VadListener
 import java.util.concurrent.atomic.AtomicBoolean
@@ -127,9 +129,15 @@ class MainActivity : VadActivity() {
         error is MicClosingException -> R.string.mic_closing
         error is SecurityException || checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED -> R.string.mic_permission_needed
-        // RealtimeVad reports only Throwable. Identify the SDK's model-load and mic-open boundaries.
-        error.stackTrace.any { it.className.startsWith("com.example.vad.SileroVad") && it.methodName == "fromAsset" } ->
-            R.string.error_model
+        error is RealtimeVadException -> when (error.code) {
+            RealtimeVadErrorCode.PERMISSION_DENIED -> R.string.mic_permission_needed
+            RealtimeVadErrorCode.MIC_UNAVAILABLE -> R.string.error_mic
+            RealtimeVadErrorCode.MIC_SILENCED -> R.string.error_mic_silenced
+            RealtimeVadErrorCode.MODEL_FAILED -> R.string.error_model
+            RealtimeVadErrorCode.ALREADY_RUNNING -> R.string.mic_closing
+            else -> R.string.error_stream
+        }
+        error is com.example.vad.VadInferenceException -> R.string.error_model
         error.stackTrace.any { it.className == "com.example.vad.RealtimeVad" && it.methodName == "openRecorder" } ->
             R.string.error_mic
         else -> R.string.error_stream

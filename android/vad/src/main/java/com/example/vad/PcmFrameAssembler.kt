@@ -4,7 +4,9 @@ import kotlin.math.abs
 
 private const val OUTPUT_RATE = 16000
 
-/** Converts PCM16 to 16 kHz frames, preserving fractional sample periods across reads. */
+/** Converts PCM16 to 16 kHz frames, preserving sample timing across reads.
+ * Instances are stream-confined; call accept/finish serially from one thread.
+ */
 internal class PcmFrameAssembler(
     private val sourceRate: Int,
     private val onFrame: (FloatArray) -> Unit,

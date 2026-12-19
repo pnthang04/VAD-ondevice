@@ -5,6 +5,7 @@
 - v0.2 — thống nhất so sánh hysteresis ở float32 và quy định kết thúc stream để các nền tảng xử lý nhất quán tại ngưỡng và frame cuối.
 - v0.3 — Android thay lọc hộp bằng FIR low-pass polyphase để giảm alias khi hạ mẫu về 16 kHz, giữ số mẫu đầu ra và tính nhất quán khi chia chunk và ghi rõ độ trễ nhóm và xử lý EOF.
 - v0.4 — Android đóng gói model FP32 chuyên biệt 16 kHz để giảm kích thước model 43,28%, giữ state/context và yêu cầu parity với model gốc trên test vector.
+- v0.5 — Android chuẩn hóa vòng đời, lỗi có kiểu và xử lý gián đoạn microphone để tích hợp SDK ổn định.
 
 ## Audio đầu vào
 - Mono, 16 kHz, PCM 16-bit signed little-endian hoặc float32 trong [-1, 1].
@@ -47,6 +48,15 @@ Xác suất và hai threshold được biểu diễn ở độ chính xác IEEE 
 - `VadEventDetector.feed(probability) -> event?` — áp hysteresis.
 
 Chữ ký cụ thể cho từng ngôn ngữ do task Android/iOS quyết định, nhưng ngữ nghĩa phải giống nhau.
+
+## SDK Android (API 24+)
+
+- `SileroVad` sở hữu một stream. `process`, `reset` và `close` được tuần tự hóa nội bộ. Caller đưa frame đúng thứ tự thời gian và giữ nguyên mảng trong khi gọi. `close` đồng bộ, gọi lặp an toàn. Sau close, process/reset báo `IllegalStateException`. Frame sai báo `IllegalArgumentException`; lỗi tải/chạy/giải phóng model báo `VadInferenceException`. `VadEventDetector.feed/reset` cũng được tuần tự hóa.
+- `RealtimeVad.start()` chạy bất đồng bộ. Sau khi chấp nhận start, mỗi stream có đúng một lần `onStopped()`, kể cả khi lỗi hoặc dừng trong lúc khởi tạo. Start trùng trong lúc chạy/đang dừng hoặc sau close báo lỗi đồng bộ. `stop()` gửi yêu cầu dừng và xử lý hết PCM đã nhận, đệm zero frame cuối theo spec. `close()` gửi yêu cầu dừng tương tự và khóa start vĩnh viễn. Stop/close khi idle hoặc gọi lặp không phát callback bổ sung.
+- `onFrame` chạy trên luồng inference, `onError` và `onStopped` chạy trên luồng capture. Callback cần trả về nhanh, tự chuyển cập nhật UI vào main thread. Nếu stream lỗi, onError được gọi trước onStopped; khi onStopped bắt đầu, model và mic đã được giải phóng. Có thể start lại từ onStopped nếu chưa close; callback stream mới đợi callback kết thúc stream cũ trả về. Không chờ đồng bộ onStopped từ bên trong callback.
+- `RealtimeVadException.code` phân biệt `CLOSED`, `ALREADY_RUNNING`, `INVALID_CONFIGURATION`, `PERMISSION_DENIED` (có thể xảy ra đồng bộ khi start), `MIC_UNAVAILABLE` (không mở được, dừng thu, quá 2 giây không có mẫu hoặc không xác minh được trạng thái thu), `MIC_SILENCED`, `AUDIO_ROUTE_CHANGED`, `AUDIO_READ_FAILED`, `QUEUE_OVERFLOW`, `MODEL_FAILED`, `CALLBACK_FAILED`, `AUDIO_FOCUS_LOST`, `INTERNAL_ERROR`. Callback giữ chữ ký `onError(Throwable)` để tương thích.
+- Host cấp quyền RECORD_AUDIO, quản lý foreground và tự sở hữu audio focus phát âm thanh. SDK chỉ thu mic nên không lấy playback focus. Khi chính sách của host yêu cầu dừng do mất focus, gọi `interruptForAudioFocusLoss()` để kết thúc bằng lỗi; host quyết định khi nào start lại.
+- SDK theo dõi quyền mic, trạng thái recorder, route input và mute hệ thống. API 29+ theo dõi client silenced qua recording configuration/callback, chỉ đưa PCM vào VAD sau khi xác nhận được capture. API 24–28 dựa vào trạng thái mic, quyền, mute và lỗi/timeout đọc từ OS. Không suy luận mic bị chiếm chỉ từ PCM bằng 0. Khi phát hiện gián đoạn, báo lỗi, bỏ phần PCM đang chờ xử lý và không đệm frame cuối; lần start tiếp theo tạo state/context/hysteresis mới. Việc phát hiện phụ thuộc thông tin Android cung cấp.
 
 ## Test vector
 - Thư mục `testvectors/`: file WAV 16 kHz mono + file JSON gồm xác suất từng frame và các sự kiện mong đợi.
