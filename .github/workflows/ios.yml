@@ -1,0 +1,73 @@
+name: iOS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  swift:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare bundled test resources
+        run: sh prepare-test-resources.sh
+      - name: Resolve dependencies
+        shell: bash
+        run: |
+          log_file=$(mktemp)
+          status=0
+          for attempt in 1 2 3; do
+            swift package resolve >"$log_file" 2>&1 || status=$?
+            if [ "$status" -eq 0 ]; then
+              break
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 5
+            fi
+          done
+          cat "$log_file"
+          if [ "$status" -ne 0 ]; then
+            tail -n 10 "$log_file" | sed 's/^/::error::/'
+          fi
+          exit "$status"
+      - name: macOS test
+        shell: bash
+        run: |
+          log_file=$(mktemp)
+          status=0
+          swift test >"$log_file" 2>&1 || status=$?
+          cat "$log_file"
+          if [ "$status" -ne 0 ]; then
+            { grep -E '(^e: |error:|What went wrong|Execution failed|FAILED|AssertionError|XCTAssert|failed -|> Could not)' "$log_file" || tail -n 10 "$log_file"; } | head -n 10 | sed 's/^/::error::/'
+          fi
+          exit "$status"
+      - name: iOS simulator test
+        shell: bash
+        run: |
+          log_file=$(mktemp)
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin); print(next(x["udid"] for devices in d["devices"].values() for x in devices if "iPhone" in x["name"]))')
+          status=0
+          xcodebuild test -scheme VAD -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO >"$log_file" 2>&1 || status=$?
+          cat "$log_file"
+          if [ "$status" -ne 0 ]; then
+            { grep -E '(^e: |error:|What went wrong|Execution failed|FAILED|AssertionError|XCTAssert|failed -|> Could not)' "$log_file" || tail -n 10 "$log_file"; } | head -n 10 | sed 's/^/::error::/'
+          fi
+          exit "$status"
+      - name: iOS device build
+        shell: bash
+        run: |
+          log_file=$(mktemp)
+          status=0
+          xcodebuild build -scheme VAD -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO >"$log_file" 2>&1 || status=$?
+          cat "$log_file"
+          if [ "$status" -ne 0 ]; then
+            { grep -E '(^e: |error:|What went wrong|Execution failed|FAILED|AssertionError|XCTAssert|failed -|> Could not)' "$log_file" || tail -n 10 "$log_file"; } | head -n 10 | sed 's/^/::error::/'
+          fi
+          exit "$status"
