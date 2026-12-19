@@ -31,7 +31,7 @@ jobs:
         run: |
           log_file=$(mktemp)
           status=0
-          gradle --no-daemon :sample:assembleDebug :sample:testVadStats :vad:assembleRelease :vad:testDebugUnitTest >"$log_file" 2>&1 || status=$?
+          gradle --no-daemon :sample:assembleDebug :sample:testVadStats :vad:assembleRelease :vad:testDebugUnitTest :vad:generatePomFileForReleasePublication :vad:generateMetadataFileForReleasePublication >"$log_file" 2>&1 || status=$?
           cat "$log_file"
           if [ "$status" -ne 0 ]; then
             { grep -E '(^e: |error:|What went wrong|Execution failed|FAILED|AssertionError|XCTAssert|failed -|> Could not)' "$log_file" || tail -n 10 "$log_file"; } | head -n 10 | sed 's/^/::error::/'
@@ -40,11 +40,57 @@ jobs:
       - name: Verify release AAR contents
         run: |
           python3 - <<'PY'
+          from pathlib import Path
           from zipfile import ZipFile
           with ZipFile('android/vad/build/outputs/aar/vad-release.aar') as aar:
-              assert 'assets/silero_vad.onnx' in aar.namelist(), 'Missing model asset'
+              assert aar.read('assets/silero_vad.onnx') == Path('models/optimized/silero_vad_16k.onnx').read_bytes(), 'Incorrect model asset'
+              for license_name in ('Silero-VAD-LICENSE.txt', 'ONNX-Runtime-LICENSE.txt'):
+                  license_text = Path(f'android/vad/src/main/assets/licenses/{license_name}').read_bytes()
+                  assert license_text.strip() and aar.read(f'assets/licenses/{license_name}') == license_text, f'Incorrect license: {license_name}'
               rules = aar.read('proguard.txt').decode()
               assert 'ai.onnxruntime.**' in rules, 'Missing ONNX Runtime consumer rules'
+          PY
+      - name: Stage Maven artifact files
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          import shutil
+          import xml.etree.ElementTree as ET
+
+          build = Path('android/vad/build')
+          publication = build / 'publications/release'
+          pom_file = publication / 'pom-default.xml'
+          module_file = publication / 'module.json'
+          pom = ET.parse(pom_file).getroot()
+          ns = {'m': 'http://maven.apache.org/POM/4.0.0'}
+          group = pom.findtext('m:groupId', namespaces=ns)
+          artifact = pom.findtext('m:artifactId', namespaces=ns)
+          version = pom.findtext('m:version', namespaces=ns)
+          assert group == 'com.example.vad' and artifact == 'vad' and version
+          assert pom.findtext('m:packaging', namespaces=ns) == 'aar'
+          dependencies = pom.findall('m:dependencies/m:dependency', ns)
+          assert any(
+              dep.findtext('m:groupId', namespaces=ns) == 'com.microsoft.onnxruntime'
+              and dep.findtext('m:artifactId', namespaces=ns) == 'onnxruntime-android'
+              and dep.findtext('m:version', namespaces=ns) == '1.32.0'
+              for dep in dependencies
+          ), 'Missing ONNX Runtime POM dependency'
+          module = json.loads(module_file.read_text())
+          basename = f'{artifact}-{version}'
+          aar_file = build / 'outputs/aar/vad-release.aar'
+          aar_hash = hashlib.sha256(aar_file.read_bytes()).hexdigest()
+          files = [file for variant in module['variants'] for file in variant.get('files', [])]
+          assert files and all(
+              file['url'] == f'{basename}.aar' and file['sha256'] == aar_hash
+              for file in files
+          ), 'Module metadata does not match the versioned AAR'
+          target = build / 'maven-artifact' / Path(*group.split('.')) / artifact / version
+          target.mkdir(parents=True, exist_ok=True)
+          shutil.copyfile(aar_file, target / f'{basename}.aar')
+          shutil.copyfile(pom_file, target / f'{basename}.pom')
+          shutil.copyfile(module_file, target / f'{basename}.module')
           PY
       - name: Enable KVM
         run: |
@@ -115,6 +161,13 @@ jobs:
         with:
           name: vad-sample-debug
           path: android/sample/build/outputs/apk/debug/sample-debug.apk
+          if-no-files-found: error
+
+      - name: Upload release AAR with Maven metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: vad-maven
+          path: android/vad/build/maven-artifact/
           if-no-files-found: error
 
   reference:

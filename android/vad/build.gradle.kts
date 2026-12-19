@@ -1,10 +1,12 @@
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
+    id("maven-publish")
 }
 
 android {
     namespace = "com.example.vad"
+    publishing { singleVariant("release") }
     compileSdk = 35
     defaultConfig {
         minSdk = 24
@@ -67,5 +69,25 @@ tasks.named("preBuild").configure {
     doLast {
         check(optimizedModel.isFile) { "Missing optimized model: ${optimizedModel.absolutePath}" }
         check(testVectors.isDirectory) { "Missing test vectors: ${testVectors.absolutePath}" }
+    }
+}
+
+group = "com.example.vad"
+version = "1.1.0-alpha.1"
+
+afterEvaluate {
+    publishing {
+        publications {
+            create<MavenPublication>("release") {
+                from(components["release"])
+                groupId = project.group.toString()
+                artifactId = "vad"
+                version = project.version.toString()
+                pom {
+                    name.set("VAD on-device")
+                    description.set("On-device voice activity detection SDK")
+                }
+            }
+        }
     }
 }

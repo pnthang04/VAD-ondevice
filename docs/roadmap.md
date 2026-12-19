@@ -8,9 +8,9 @@
 
 ### Hiện trạng
 
-- [v1.0.0](releases.md#v100--proof-of-concept) là POC. Working tree hiện có mã thu mic, resample, test và CI Android/iOS. Các mục [v1.1.0](releases.md) vẫn cần bằng chứng build, test và thiết bị thật.
+- [v1.0.0](releases.md#v100--proof-of-concept) là POC. Android hiện có mã thu mic, FIR resample, model 16 kHz chuyên biệt, API vòng đời và lỗi có kiểu, app mẫu, test JVM/instrumentation và workflow CI. Ứng viên [v1.1.0-alpha.1](releases.md) được cấu hình tại `com.example.vad:vad:1.1.0-alpha.1`; app mẫu dùng `versionName = 1.1.0-alpha.1`, `versionCode = 2`. Workflow khai báo artifact `vad-maven` và `vad-sample-debug`; chưa có bằng chứng ở tài liệu này rằng CI đã chạy đạt hoặc artifact đã được kiểm tra. Cần xác minh CI và thử trên thiết bị thật.
 - [Đánh giá tiếng Việt](evaluation.md) ghi nhận 32 test Python đạt. F1 trên nhãn tổng hợp là 84,58% với mặc định và 89,65% với cấu hình 0,25/0,15/480 ms, kèm đánh đổi FAR tăng từ 1,45% lên 10,20%. Delay thay đổi nhiều theo cách chọn biên RMS. Chưa có nhãn nghe thủ công và chưa đo hiệu năng điện thoại.
-- [Khảo sát resampler](evaluation.md#khảo-sát-resampler-android) cho thấy tín hiệu 12 kHz ở 48 kHz bị alias xuống 4 kHz với suy giảm −9,54 dB (box) và −71,41 dB (FIR đối chứng). Đây là mô phỏng Python. Cần thử nghiệm Kotlin streaming và đo chi phí thật trước khi quyết định thay thế.
+- [Khảo sát resampler](evaluation.md#khảo-sát-resampler-android) cho thấy tín hiệu 12 kHz ở 48 kHz bị alias xuống 4 kHz với suy giảm −9,54 dB (box) và −71,41 dB (FIR đối chứng) trong mô phỏng Python. FIR streaming đã được triển khai trong Android, cần CI xác minh và đo chất lượng/chi phí trên thiết bị thật.
 
 ### Công nghệ
 
@@ -45,24 +45,24 @@ Phương pháp đo chung cho từng bản ứng viên: lưu SHA commit/model, c�
 
 | Mốc | Điều kiện đạt |
 |---|---|
-| P1 — Android alpha (v1.1.0) | CI reference, JVM và instrumentation emulator xanh, có số test thực chạy, vector đạt, APK debug cài được trên ít nhất một máy thật. Khởi động/thu/dừng mic và chạy offline thành công. Đã kiểm tra nguồn gốc model/dữ liệu; các lỗi nghiêm trọng từ review được xử lý. |
+| P1 — Android alpha (v1.1.0-alpha.1) | CI reference, JVM và instrumentation emulator xanh, có số test thực chạy, vector đạt, artifact AAR/metadata (`vad-maven`) và APK debug (`vad-sample-debug`) tải được từ cùng workflow run, nội dung AAR kiểm tra đạt. APK cài được trên ít nhất một máy thật; khởi động/thu/dừng mic và chạy offline thành công. Đã kiểm tra nguồn gốc model/dữ liệu; các lỗi nghiêm trọng từ review được xử lý. |
 | P2 — Baseline tiếng Việt và điện thoại | Có quyết định U3 về mục tiêu nghiệm thu, bộ thu có nhãn thủ công đủ theo mục 2, dev/test tách người nói, khóa test. Có số đo mặc định trên dev, baseline đầy đủ CPU/pin/RAM/độ trễ/kích thước/ổn định trên ma trận máy và báo cáo sai lệch theo nhóm. Hoàn tất mô phỏng resampler trên dev. Có thể ghi nhận mục tiêu chưa đạt để giao việc P3. |
-| P3 — Android beta đạt chất lượng | Chốt model/ngưỡng/resampler bằng dev, kiểm tra một lần trên test độc lập. Đạt toàn bộ tiêu chí mục 2 và CI xanh với cấu hình cuối; hoàn tất các điều kiện còn lại của checklist v1.1.0. Nếu test thất bại, ghi kết quả, sửa trên dev và chuẩn bị tập test độc lập mới cho lần duyệt tiếp. |
-| P4 — Android sẵn sàng sản phẩm | AAR phiên bản cố định và APK/AAB release tích hợp được vào host sạch; API, tài liệu, quản lý lỗi, giấy phép và riêng tư đầy đủ. Lặp nghiệm thu mục 2 bằng bản release. Pilot với ≥ 10 người dùng mục tiêu/≥ 30 phiên dùng thực (mục tiêu đề xuất), không còn lỗi chặn sử dụng đã biết, 0 crash/ANR quan sát được. Người dùng duyệt bản phát hành và hình thức thương mại/phân phối. |
+| P3 — Android beta đạt chất lượng | Chốt model/ngưỡng/resampler bằng dev, kiểm tra một lần trên test độc lập. Đạt toàn bộ tiêu chí mục 2 và CI xanh với cấu hình cuối. Nếu test thất bại, ghi kết quả, sửa trên dev và chuẩn bị tập test độc lập mới cho lần duyệt tiếp. |
+| P4 — Android sẵn sàng sản phẩm | AAR phiên bản cố định tích hợp được từ Maven/AAR vào host sạch; API, tài liệu, quản lý lỗi, giấy phép và riêng tư đầy đủ. Lặp nghiệm thu mục 2 bằng bản release. Pilot với ≥ 10 người dùng mục tiêu/≥ 30 phiên dùng thực (mục tiêu đề xuất), không còn lỗi chặn sử dụng đã biết, 0 crash/ANR quan sát được. Người dùng duyệt bản phát hành và hình thức thương mại/phân phối. Ghi phiên bản, commit/model hash và kết quả; không yêu cầu Git tag hoặc GitHub Release. |
 | P5 — iOS | Swift package, luồng mic và resample có parity vector; CI macOS/simulator/build device xanh, chạy thật trên iPhone. Nghiệm thu lại chất lượng tiếng Việt, độ trễ, pin, kích thước và ổn định theo mục tiêu đã duyệt cho iOS trước khi phân phối. |
 
 ## 4. Task triển khai
 
 Mỗi dòng là một đầu việc nhỏ để giao `gpt-6-luna`. Các file mới dự kiến được đánh dấu `(mới)`. Ký hiệu đường dẫn: `K` = `android/vad/src/main/java/com/example/vad/`, `T` = `android/vad/src/test/java/com/example/vad/`, `I` = `android/vad/src/androidTest/java/com/example/vad/`, `S` = `android/sample/src/main/`, `ST` = `android/sample/src/androidTest/java/com/example/vad/sample/`. Phụ thuộc `U` xem mục 5.
 
-Các task cùng nhóm **∥** được phép chạy song song khi đã đủ phụ thuộc và khác file. Ưu tiên hoàn thành mốc theo thứ tự, riêng chuẩn bị dữ liệu/thiết bị và rà giấy phép có thể làm ngay. Giao việc theo `team/BOARD.md`, kiểm tra usage trước mỗi đợt, dùng đúng nhánh theo AGENTS.md. Khi cần sửa thêm file, sếp phân lại phạm vi trước khi giao.
+Các task cùng nhóm **∥** được phép chạy song song khi đã đủ phụ thuộc và khác file. Ưu tiên hoàn thành mốc theo thứ tự, riêng chuẩn bị dữ liệu/thiết bị và rà giấy phép có thể làm ngay. Giao việc theo `docs/agents-board.md`, kiểm tra usage trước mỗi đợt, dùng đúng nhánh theo AGENTS.md. Khi cần sửa thêm file, sếp phân lại phạm vi trước khi giao. Build/test Android thực hiện trên CI; máy phát triển hiện thiếu RAM và ổ đĩa nên không cài thêm công cụ hoặc build Android cục bộ.
 
 | ID / mốc | Vai | File được sửa (phạm vi dự kiến) | Tiêu chí đạt | Phụ thuộc / song song |
 |---|---|---|---|---|
-| A1 / P1 | be | `.github/workflows/android.yml`, `android/vad/build.gradle.kts` | Reference, JVM, emulator tests chạy thật và xanh, APK artifact có thể tải. | — / ∥1 |
+| A1 / P1 | be | `.github/workflows/android.yml`, `android/vad/build.gradle.kts` | Reference, JVM, emulator tests chạy thật và xanh, AAR release kèm metadata Maven và APK debug artifact có thể tải, nội dung AAR được kiểm tra. | — / ∥1 |
 | A2 / P1 | tester | `I/RealtimeVadInstrumentedTest.kt`, `ST/RealtimeVadInstrumentedTest.kt` | Kiểm tra model thật, EOF, lỗi/stop, start lại và giải phóng mic; CI chạy test đã cập nhật. | — / ∥1 |
-| A3 / P1 | ai | `docs/product/licenses.md` (mới) | Kiểm kê SHA/revision, giấy phép và notice model/runtime/data, quyền phân phối chưa rõ phải có người xử lý. | — / ∥1 |
-| A4 / P1 | release | `docs/releases/v1.1.0-checklist.md` | Ghi liên kết CI/artifact, review độc lập và kết quả smoke test offline máy thật, đánh dấu đúng mục đã có bằng chứng. | A1, A2, A3, U1 |
+| A3 / P1 | ai | `docs/third-party-licenses.md`, `android/vad/src/main/assets/licenses/` | Kiểm kê SHA/revision, giấy phép và notice model/runtime/data, quyền phân phối chưa rõ phải có người xử lý. | — / ∥1 |
+| A4 / P1 | release | `docs/releases.md` | Ghi liên kết CI/artifact, review độc lập và kết quả smoke test offline máy thật, đánh dấu đúng mục đã có bằng chứng. | A1, A2, A3, U1 |
 | B1 / P2 | ai | `docs/data.md`, `data/vi/.gitignore` (mới nếu cần) | Quy trình thu/gán nhãn, nhãn âm đầu/cuối, tiếng nền, quy tắc dev/test theo mã người nói, đồng ý thu và giữ cục bộ. | — / ∥1 |
 | B2 / P2 | ai | `reference/evaluate.py`, `reference/test_evaluate.py` | Xuất F1/Miss/FAR, recall vùng, phân vị onset/offset và báo cáo theo nhóm từ kết quả Python hoặc Android (xác suất/sự kiện theo frame và timestamp); test biên nhãn và vùng không phát hiện. | B1 / ∥2 |
 | B3 / P2 | be | `K/RealtimeVad.kt` | Đo timestamp capture → frame → callback, queue/frame drop, giữ API tương thích; timestamp và thống kê không chứa PCM. | P1 / ∥2 |
@@ -78,24 +78,36 @@ Các task cùng nhóm **∥** được phép chạy song song khi đã đủ ph�
 | C6 / P3 | fe | `S/java/com/example/vad/sample/MainActivity.kt`, `S/AndroidManifest.xml` | UI tiếng Việt thể hiện mic/quyền, trạng thái, lỗi và dừng an toàn theo lifecycle; hiển thị thống kê độ trễ rõ nghĩa, dùng API SDK. | B3 / ∥4 |
 | C7 / P3 | tester | `ST/RealtimeVadInstrumentedTest.kt`, `T/VadTest.kt` | Test lifecycle app, quyền bị từ chối, lỗi mic, EOF và hysteresis biên; CI xanh trên bản tích hợp cuối. | C5, C6 |
 | C8 / P3 | ai | `docs/evaluation.md` | Khóa ứng viên, chấm test thủ công độc lập trên đúng pipeline Android bằng dữ liệu cục bộ, báo cáo đầy đủ mục 2 và sai số thời gian của nhãn. | C3–C7, U2 |
-| D1 / P4 | be | `android/vad/build.gradle.kts`, `android/vad/src/main/assets/licenses/` (mới), `android/README.md` | Đóng gói AAR/version, model, dependency, notice và API/hướng dẫn tích hợp có thể tái lập; host sạch load offline thành công. | P3, A3, U3 / ∥6 |
-| D2 / P4 | fe | `android/sample/build.gradle.kts`, `S/AndroidManifest.xml`, `S/assets/licenses/` (mới) | APK/AAB release có version/app ID được duyệt, cấu hình không chứa secret, notice và quyền mic đúng, không đóng gói dữ liệu đánh giá. | P3, A3, U3 / ∥6 |
+| D1 / P4 | be | `android/vad/build.gradle.kts`, `android/vad/src/main/assets/licenses/`, `docs/integration.md` | Đóng gói AAR/version, model, dependency, notice và API/hướng dẫn tích hợp có thể tái lập; host sạch tích hợp Maven và AAR, load offline thành công cả khi bật R8. | P3, A3, U3, U4 / ∥6 |
+| D2 / P4 | fe | `android/sample/build.gradle.kts`, `S/AndroidManifest.xml`, `S/assets/licenses/` (nếu cần) | APK/AAB release có version/app ID được duyệt, cấu hình không chứa secret, notice và quyền mic đúng, không đóng gói dữ liệu đánh giá. | P3, A3, U3, U4 / ∥6 |
 | D3 / P4 | tester | `I/VadBenchmarkTest.kt`, `ST/RealtimeVadInstrumentedTest.kt` | Bản release chạy host sạch, kiểm tra kích thước theo ABI, offline, toàn bộ ma trận thiết bị và nghiệm thu mục 2. | D1, D2, U1 |
 | D4 / P4 | release | `docs/releases.md` | Bằng chứng test release, pilot, phiên bản/hash, giấy phép đóng gói, hướng dẫn hỗ trợ và rollback; phê duyệt trước phát hành. | D3, U3, U4 |
 | E1 / P5 | be | `ios/Sources/VAD/PcmFrameAssembler.swift` (mới) | Resample streaming về 16 kHz, frame/EOF/reset đúng spec; đối chiếu kết quả với Android ở các sample rate cam kết. | P4 / ∥7 |
-| E1a / P5 | be | `ios/Sources/VAD/RealtimeVad.swift` (mới), `ios/Package.swift`, `ios/README.md` | Luồng mic và vòng đời stream theo spec, đóng gói Swift package và hướng dẫn tích hợp. | E1, U1 |
+| E1a / P5 | be | `ios/Sources/VAD/RealtimeVad.swift` (mới), `ios/Package.swift`, `ios/README.md` | Luồng mic và vòng đời stream theo spec, đóng gói Swift package và hướng dẫn tích hợp. | E1, U5 |
 | E2 / P5 | tester | `ios/Tests/VADTests/RealtimeVadTests.swift` (mới), `ios/Tests/VADTests/TestVectorsTests.swift` | Test parity và vòng đời từng luồng, đo trên iPhone thật với nhãn tiếng Việt. | P4 / ∥7 (viết test, chạy sau E1a) |
-| E3 / P5 | be | `.github/workflows/ios.yml`, `ios/prepare-test-resources.sh` | CI macOS/simulator/build iOS device xanh, tài nguyên thực có mặt và test không bị bỏ qua. | E1a, E2 |
-| E4 / P5 | release | `docs/releases.md` | Ghi kết quả nghiệm thu trên iPhone và duyệt phân phối. | E3, U1, U3, U4 |
+| E3 / P5 | be | `.github/workflows/ios.yml`, `ios/prepare-test-resources.sh` | CI macOS/simulator/build iOS device xanh, tài nguyên thực có mặt và test không bị bỏ qua. | E1a, E2, U5 |
+| E4 / P5 | release | `docs/releases.md` | Ghi kết quả nghiệm thu trên iPhone và duyệt phân phối. | E3, U3, U4, U5 |
 
 Nếu C3 đề xuất đổi mặc định, sau khi người dùng duyệt, sếp giao từng task cập nhật `docs/spec.md` (Changelog), `reference/hysteresis.py`, các test/vector (`testvectors/`), `K/VadEventDetector.kt` và `ios/Sources/VAD/VadEventDetector.swift` cùng test tương ứng. Hoàn thành trước C7/C8. Nếu giữ mặc định, không phát sinh các task đổi ngưỡng. Khi benchmark chỉ ra vấn đề khác, giao từng lỗi kèm file cụ thể, cách tái hiện và phép đo lại.
+
+### Kiểm tra phần còn thiếu trước khi đưa ra thị trường
+
+| Hạng mục | Điều kiện đóng |
+|---|---|
+| CI và SDK (P1, D1) | Có CI run thành công, tải artifact và thử tích hợp host sạch qua Maven/AAR; model, notice và dependency runtime đúng, parity đạt, APK cài được. |
+| Chất lượng tiếng Việt (P2–P3) | Có đủ bản thu và nhãn nghe tay, tập test độc lập và báo cáo đạt tất cả chỉ số mục 2 với cấu hình khóa. |
+| Thiết bị thật (P2–P4) | Có đủ ma trận Android, kết quả benchmark/pin/nhiệt/ổn định, xử lý mọi lỗi chặn sử dụng và nghiệm thu lại bản release. |
+| Phân phối Android (P4) | Chốt danh tính package, tọa độ Maven và version, ký APK/AAB bằng khóa do người dùng quản lý, kiểm nghiệm cập nhật và rollback, có quy trình hỗ trợ/pilot. |
+| Giấy phép và riêng tư (A3, P4) | Duyệt nguồn gốc model, kiểm kê phụ thuộc và notice đầy đủ theo artifact thực, giấy phép dự án do người dùng chọn; chính sách mic và lưu dữ liệu được duyệt. |
+| iOS (P5) | Có SDK và luồng mic/resample Swift, kiểm tra phụ thuộc ONNX Runtime, CI macOS/simulator/device build, parity và nghiệm thu trên iPhone thật. |
 
 ## 5. Việc cần người dùng
 
 - **U1 — Thiết bị thật:** xác nhận API thấp nhất, danh sách máy Android/iPhone, cung cấp quyền tiếp cận thiết bị, cho phép cài APK thử, thực hiện thử nghiệm mic/pin/nhiệt và gửi kết quả số hoặc log không chứa giọng nói. Agent chuẩn bị harness và hướng dẫn.
 - **U2 — Thu và gán nhãn:** tuyển người nói tự nguyện, xin đồng ý theo mục đích sử dụng, thu trực tiếp trên điện thoại, nghe/gán nhãn và xác nhận biên khó (nhờ người thứ hai kiểm tra một phần). Tách người nói dev/test, giữ audio/nhãn trên máy, giữ cả tiếng nói nhỏ và khoảng lặng tự nhiên. Giữ bản gốc 44,1/48 kHz nếu có và đối chiếu dòng thời gian nhãn sau chuyển đổi để thử resampler thực.
 - **U3 — Quyết định sản phẩm:** chốt SDK/app là sản phẩm chính, ưu tiên Miss hay FAR, ngưỡng nghiệm thu, ma trận máy, hình thức AAR/Swift package, phạm vi tiếng Việt và phương thức thương mại. Duyệt thay đổi spec/API và quyền sử dụng tài sản trước đóng gói.
-- **U4 — Phát hành:** tuyển người pilot, cấp tài khoản phát hành phù hợp (Google Play/App Store hoặc registry), quản lý khóa ký, chính sách riêng tư, pháp nhân và các quyết định pháp lý cần thiết. Duyệt bản phát hành và merge main. Không đưa secret vào repo.
+- **U4 — Phát hành và giấy phép:** chọn giấy phép cho mã dự án và xác nhận quyền phân phối model/phụ thuộc theo [kiểm kê giấy phép](third-party-licenses.md), duyệt chính sách riêng tư, pháp nhân, tọa độ Maven và định danh app. Tuyển người pilot, cấp tài khoản phát hành phù hợp (Google Play/App Store hoặc registry), quản lý khóa ký. Duyệt bản phát hành và merge main. Không đưa secret vào repo.
+- **U5 — iOS:** xác nhận thiết bị và phiên bản iOS tối thiểu; cung cấp quyền tiếp cận macOS/Xcode hoặc CI macOS và iPhone thật khi đến P5, phê duyệt tài khoản/ký app nếu phân phối. Agent chuẩn bị gói Swift, CI, hướng dẫn thu mic và kiểm thử parity.
 
 ## 6. Rủi ro lớn nhất
 
