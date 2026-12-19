@@ -10,6 +10,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "VAD", dependencies: [.product(name: "onnxruntime", package: "onnxruntime-swift-package-manager")]),
-        .testTarget(name: "VADTests", dependencies: ["VAD"])
+        .testTarget(name: "VADTests", dependencies: ["VAD"], resources: [.copy("Resources")])
     ]
 )

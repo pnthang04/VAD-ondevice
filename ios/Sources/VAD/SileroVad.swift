@@ -1,8 +1,9 @@
 import Foundation
-import onnxruntime_objc
+import OnnxRuntimeBindings
 
 public enum SileroVadError: Error {
     case invalidFrameSize(Int)
+    case invalidSample
     case invalidOutput
 }
 
@@ -30,6 +31,9 @@ public final class SileroVad {
 
     public func process(frame: [Float]) throws -> Float {
         guard frame.count == 512 else { throw SileroVadError.invalidFrameSize(frame.count) }
+        guard frame.allSatisfy({ $0.isFinite && (-1.0...1.0).contains($0) }) else {
+            throw SileroVadError.invalidSample
+        }
         let input = context + frame
         let inputValue = try tensor(input, shape: [1, 576])
         let stateValue = try tensor(state, shape: [2, 1, 128])
@@ -49,6 +53,9 @@ public final class SileroVad {
         let probability = probabilityData.withUnsafeBytes { $0.loadUnaligned(as: Float.self) }
         let nextState = stateData.withUnsafeBytes { bytes in
             (0..<256).map { bytes.loadUnaligned(fromByteOffset: $0 * MemoryLayout<Float>.size, as: Float.self) }
+        }
+        guard probability.isFinite, (0...1).contains(probability), nextState.allSatisfy({ $0.isFinite }) else {
+            throw SileroVadError.invalidOutput
         }
         state = nextState
         context = Array(frame.suffix(64))
