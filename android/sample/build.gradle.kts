@@ -42,3 +42,11 @@ dependencies {
     androidTestImplementation("androidx.test:rules:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
+
+// Run the dependency-free JVM checks compiled from src/test.
+val debugUnitTest = tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }
+tasks.register<JavaExec>("testVadStats") {
+    dependsOn("compileDebugUnitTestKotlin")
+    classpath = files(debugUnitTest.map { files(it.testClassesDirs, it.classpath) })
+    mainClass.set("com.example.vad.sample.SessionStatsTestKt")
+}

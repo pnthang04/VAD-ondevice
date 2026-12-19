@@ -31,7 +31,7 @@ jobs:
         run: |
           log_file=$(mktemp)
           status=0
-          gradle --no-daemon :sample:assembleDebug :vad:testDebugUnitTest >"$log_file" 2>&1 || status=$?
+          gradle --no-daemon :sample:assembleDebug :sample:testVadStats :vad:testDebugUnitTest >"$log_file" 2>&1 || status=$?
           cat "$log_file"
           if [ "$status" -ne 0 ]; then
             { grep -E '(^e: |error:|What went wrong|Execution failed|FAILED|AssertionError|XCTAssert|failed -|> Could not)' "$log_file" || tail -n 10 "$log_file"; } | head -n 10 | sed 's/^/::error::/'
@@ -43,11 +43,43 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Run device tests
+        id: device_tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
-          script: cd android && gradle --no-daemon :vad:connectedDebugAndroidTest && if [ -d sample/src/androidTest ] && find sample/src/androidTest -name "*Test.kt" -print -quit | grep -q .; then gradle --no-daemon :sample:connectedDebugAndroidTest; fi
+          script: cd android && gradle --no-daemon --continue :vad:connectedDebugAndroidTest :sample:connectedDebugAndroidTest
+      - name: Report failed device tests
+        if: failure() && steps.device_tests.outcome == 'failure'
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          for module in ('vad', 'sample'):
+              reports = sorted(Path(f'android/{module}/build/outputs/androidTest-results/connected').rglob('*.xml'))
+              if not reports:
+                  print(f'No device test XML for {module}')
+              for report in reports:
+                  for case in ET.parse(report).iter('testcase'):
+                      for failure in (*case.findall('failure'), *case.findall('error')):
+                          name = f'{module}: {case.get("classname")}.{case.get("name")}'
+                          message = failure.get('message') or 'Device test failed'
+                          annotation = f'{name}: {message}'.replace('%', '%25').replace(chr(13), '%0D').replace(chr(10), '%0A')
+                          print(f'::error::{annotation}')
+                          print(failure.text or message)
+          PY
+      - name: Upload failed device test reports
+        if: failure() && steps.device_tests.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-device-test-reports
+          path: |
+            android/vad/build/outputs/androidTest-results/connected/
+            android/sample/build/outputs/androidTest-results/connected/
+            android/vad/build/reports/androidTests/connected/
+            android/sample/build/reports/androidTests/connected/
+          if-no-files-found: warn
       - name: Verify library device test results
         run: |
           python3 - <<'PY'

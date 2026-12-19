@@ -8,6 +8,18 @@ Android có thư viện Kotlin và app mẫu thu mic. iOS có gói Swift, còn c
 
 Trong workflow Android, chọn lượt chạy thành công và tải artifact `vad-sample-debug`. [GitHub Actions](https://github.com/pnthang04/VAD-ondevice/actions/workflows/android.yml)
 
+## Demo
+
+Demo phát lại file giọng tiếng Việt từ bộ dữ liệu [FLEURS](https://huggingface.co/datasets/google/fleurs), giấy phép [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), trên máy ảo Android; đây không phải là bản thu từ mic.
+
+![App ở trạng thái chờ](docs/images/app-idle.png)
+
+![App đang nghe](docs/images/app-listening.png)
+
+![Demo app](docs/images/app-demo.gif)
+
+[Xem video demo](docs/images/app-demo.mp4) (video không có tiếng).
+
 ## Kiểm thử
 
 Từ thư mục gốc, dùng Python 3.12 và cài thư viện trong `reference/requirements.txt`.

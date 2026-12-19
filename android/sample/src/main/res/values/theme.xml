@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="VadTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <color name="page">#F0F4F2</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="ink">#142A25</color>
+    <color name="muted">#475F57</color>
+    <color name="accent">#086451</color>
+    <color name="on_accent">#FFFFFF</color>
+    <color name="tint">#DCEEE5</color>
+    <color name="line">#D2DED7</color>
+    <color name="replay_ink">#624209</color>
+    <color name="replay_background">#FFEDC1</color>
+    <color name="icon_background">#104C41</color>
+    <color name="threshold_start">#245F9D</color>
+    <color name="threshold_end">#A24E16</color>
+</resources>
