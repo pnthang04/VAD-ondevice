@@ -2,7 +2,7 @@
 
 ## Bộ dữ liệu đánh giá VAD tiếng Việt
 
-**Tình trạng:** Chưa có dữ liệu thu âm thực tế và chưa đo các chỉ số VAD trên tiếng Việt.
+**Tình trạng:** Đã đo các chỉ số VAD trên giọng đọc tiếng Việt từ FLEURS với nhãn RMS tổng hợp, nhiễu ESC-10 và các điều kiện điện thoại mô phỏng bổ sung DEMAND, RIR-Bench-Hard. Chưa có bộ thu hội thoại tiếng Việt bằng điện thoại với nhãn nghe thủ công, chưa đánh giá riêng ba vùng giọng và chưa đo hiệu năng trên thiết bị thật. Xem [kết quả đánh giá](evaluation.md).
 
 ### Thu âm bằng điện thoại
 
@@ -76,6 +76,16 @@ Audio, nhãn và manifest lưu cục bộ trong `data/public/`, được Git b�
 - Revision `33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6`. Tải [metadata](https://raw.githubusercontent.com/karolpiczak/ESC-50/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/meta/esc50.csv), [LICENSE](https://raw.githubusercontent.com/karolpiczak/ESC-50/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/LICENSE) và 16 clip WAV từ URL `https://raw.githubusercontent.com/karolpiczak/ESC-50/33c8ce9eb2cf0b1c2f8bcf322eb349b6be34dbb6/audio/<filename>`.
 - Chọn hai nguồn Freesound khác nhau cho mỗi nhóm mưa, sóng biển, trực thăng, lửa nổ lách tách trong mỗi fold. Dev dùng fold 1, test dùng fold 2. Các fold được ESC-50 thiết kế để tách nguồn âm thanh gốc, và chỉ chọn hàng có `esc10=True`. Attribution đầy đủ lưu trong `noise/LICENSE`.
 - Resample về 16 kHz, chuẩn hóa RMS, nối ngẫu nhiên có crossfade và trộn với tiếng nói theo các mức SNR.
+
+### Nguồn bổ sung cho điều kiện điện thoại mô phỏng
+
+- **Joachim Thiemann, Nobutaka Ito và Emmanuel Vincent, DEMAND**, DOI `10.5281/zenodo.1227121`. PDF gốc ghi giấy phép [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) cho audio, metadata Zenodo ghi [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Ghi công các tác giả và giữ điều kiện ShareAlike của tài liệu gốc nếu phân phối bản phái sinh. Xem [record cố định](https://zenodo.org/records/1227121) và [PDF DEMAND](https://zenodo.org/records/1227121/files/DEMAND.pdf).
+  - Tải công khai ba ZIP 16 kHz gồm [OOFFICE](https://zenodo.org/records/1227121/files/OOFFICE_16k.zip), [STRAFFIC](https://zenodo.org/records/1227121/files/STRAFFIC_16k.zip) và [PCAFETER](https://zenodo.org/records/1227121/files/PCAFETER_16k.zip), tổng 314.999.376 byte. Đã đối chiếu MD5 do Zenodo công bố rồi ghi SHA-256 tại `reference/phone_eval.py`.
+  - Chỉ dùng `ch01.wav` của mỗi cảnh trong test, chia cửa sổ 15 giây hoặc trộn với giọng đọc ở 5 dB SNR. Cả ba cảnh có thể chứa giọng người, đặc biệt căng tin có tiếng trò chuyện. Chưa có nhãn nghe để phân loại đúng/sai từng lần VAD kích hoạt.
+- **Mandip Goswami, RIR-Bench-Hard**, giấy phép [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), truy cập công khai. Xem [dataset card tại revision cố định](https://huggingface.co/datasets/mandipgoswami/RIR-Bench-Hard/tree/3475d43a384a4325309d701cc95743b81479de36).
+  - Tải hai WAV mô phỏng có đuôi vang dài tại revision `3475d43a384a4325309d701cc95743b81479de36`, gồm [long_t60_0000.wav](https://huggingface.co/datasets/mandipgoswami/RIR-Bench-Hard/resolve/3475d43a384a4325309d701cc95743b81479de36/data/rirs/long_t60/long_t60_0000.wav) và [long_t60_0001.wav](https://huggingface.co/datasets/mandipgoswami/RIR-Bench-Hard/resolve/3475d43a384a4325309d701cc95743b81479de36/data/rirs/long_t60/long_t60_0001.wav), tổng 95.224 byte. Script kiểm tra SHA-256 LFS, resample về 16 kHz và chuẩn hóa L2 về 0,5 trước khi chập. Hai RIR chỉ dùng trong test.
+
+`reference/phone_eval.py` tải các tệp trên từ URL cố định, kiểm tra kích thước và SHA-256, đọc kênh DEMAND trực tiếp trong ZIP. Cách tái lập, kết quả, danh sách 20 WAV dev để gán nhãn thủ công và các nguồn đã sàng lọc xem trong [đánh giá điều kiện điện thoại mô phỏng](evaluation.md#đánh-giá-vad-tiếng-việt-trong-điều-kiện-điện-thoại-mô-phỏng).
 
 ### Tải lại và tạo bộ đo
 
