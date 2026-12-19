@@ -57,12 +57,18 @@ jobs:
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git fetch origin ci/demo-assets || true
-          git switch -C ci/demo-assets FETCH_HEAD 2>/dev/null || git switch --orphan ci/demo-assets
+          ASSET_REPO="https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git"
+          mkdir -p "$RUNNER_TEMP/demo"
+          mv docs/images/app-* "$RUNNER_TEMP/demo/"
+          rm -f replay.wav
+          if git fetch "$ASSET_REPO" ci/demo-assets; then
+            git switch -C ci/demo-assets FETCH_HEAD
+          else
+            git switch --orphan ci/demo-assets
+          fi
           git rm -rf . 2>/dev/null || true
           mkdir -p docs/images
-          cp "$GITHUB_WORKSPACE"/docs/images/app-* docs/images/
-          test ! -e replay.wav
+          cp "$RUNNER_TEMP"/demo/app-* docs/images/
           git add docs/images/app-*
           git commit -m "ci: publish Android demo captures"
-          git push https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git HEAD:ci/demo-assets
+          git push "$ASSET_REPO" HEAD:ci/demo-assets
