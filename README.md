@@ -34,6 +34,14 @@ Tạo lại test vector bằng `python reference/make_testvectors.py`. Các WAV 
 
 Mở workflow Android trong tab **Actions** của GitHub, chọn lần chạy thành công và tải artifact `vad-sample-debug`. Workflow cũng chạy pytest cho reference.
 
+## Demo
+
+![Minh họa xác suất VAD](docs/images/vad-demo.png)
+
+Hình dùng một utterance tiếng Việt thật từ FLEURS `dev/10629394448273158255.wav`, giấy phép CC BY 4.0; các khoảng lặng được chèn thêm. Sóng âm, xác suất Silero và vùng phát hiện được tính từ model cùng hysteresis của reference (ngưỡng bật 0,50, tắt 0,35, im lặng tối thiểu 320 ms). Tạo lại bằng `python reference/make_demo_figure.py`.
+
+Ảnh giao diện app sẽ được tạo bởi workflow demo; ảnh chụp trên máy ảo Android, không có tiếng nói đầu vào.
+
 ## Trạng thái
 
-Reference Python có lệnh test và test vector tổng hợp. Android có workflow build/test được cấu hình; cần xem kết quả Actions để xác nhận lần chạy cụ thể. README Android yêu cầu xác nhận CI và cần thiết bị thật để đo độ trễ, CPU, pin, thử thu âm và đánh giá resample trên tiếng Việt. iOS workflow chạy build/test thủ công trên macOS; hiện chưa có xác nhận build, kết quả suy luận, độ khớp test vector hoặc chạy trên thiết bị iOS. Chưa có số đo hiệu năng thiết bị được ghi nhận; mục tiêu dưới 5 ms/frame trong PLAN.md vẫn là tiêu chí dự kiến, chưa đo.
+Android CI xanh và có APK debug từ workflow Android. iOS hiện chưa build được. Chưa có số đo hiệu năng trên thiết bị thật; mục tiêu dưới 5 ms/frame trong PLAN.md chưa được đo.
