@@ -27,11 +27,26 @@ class CaptureHealthTest {
 
     @Test fun recordingConfigurationMustBeVerifiedAndRemainAvailable() {
         val health = CaptureHealth(0)
+        assertFalse(health.checkRecording(true, true, null, 0))
         assertFalse(health.checkRecording(true, true, null, 1999))
-        assertCode(RealtimeVadErrorCode.MIC_UNAVAILABLE) { health.checkRecording(true, true, null, 2000) }
+        assertCode(RealtimeVadErrorCode.MIC_UNVERIFIED) { health.checkRecording(true, true, null, 2000) }
         val confirmed = CaptureHealth(0)
         assertTrue(confirmed.checkRecording(true, true, false, 100))
-        assertCode(RealtimeVadErrorCode.MIC_UNAVAILABLE) { confirmed.checkRecording(true, true, null, 101) }
+        assertCode(RealtimeVadErrorCode.MIC_UNVERIFIED) { confirmed.checkRecording(true, true, null, 101) }
+    }
+
+    @Test fun policyVerificationDoesNotDependOnQuietPcm() {
+        val health = CaptureHealth(0)
+        assertFalse(health.checkRecording(true, true, null, 0))
+        assertTrue(health.checkRecording(true, true, false, 100))
+        var frames = 0
+        val assembler = PcmFrameAssembler(16000) { frame, _ ->
+            assertTrue(frame.all { it == 0f })
+            assertTrue(health.checkRecording(true, true, false, 100))
+            frames++
+        }
+        assembler.accept(ShortArray(512 * 100), 512 * 100)
+        assertEquals(100, frames)
     }
 
     @Test fun routeChangeOrDisconnectEndsStream() {

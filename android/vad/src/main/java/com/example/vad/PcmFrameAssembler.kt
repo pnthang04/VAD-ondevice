@@ -9,7 +9,7 @@ private const val OUTPUT_RATE = 16000
  */
 internal class PcmFrameAssembler(
     private val sourceRate: Int,
-    private val onFrame: (FloatArray) -> Unit,
+    private val onFrame: (FloatArray, Int) -> Unit,
 ) {
     init {
         require(sourceRate >= OUTPUT_RATE)
@@ -48,7 +48,7 @@ internal class PcmFrameAssembler(
         frame[frameSize++] = sample
         if (frameSize == frame.size) {
             frameSize = 0
-            onFrame(frame)
+            onFrame(frame, frame.size)
         }
     }
 
@@ -67,8 +67,9 @@ internal class PcmFrameAssembler(
         }
         if (frameSize > 0) {
             java.util.Arrays.fill(frame, frameSize, frame.size, 0f)
+            val validSamples = frameSize
             frameSize = 0
-            onFrame(frame)
+            onFrame(frame, validSamples)
         }
     }
 }

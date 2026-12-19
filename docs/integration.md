@@ -1,6 +1,6 @@
 # Tích hợp SDK Android
 
-Thư viện VAD chạy tại chỗ trên thiết bị, yêu cầu Android API 24 trở lên. API công khai nằm trong package `com.example.vad`. Đầu vào lõi là audio mono 16 kHz. Realtime tự thu PCM16 mono, ưu tiên 16 kHz rồi thử 48 kHz và 44,1 kHz, có FIR resample nội bộ. Cấu hình Android hiện tại dùng compileSdk 35, Kotlin 2.1.21 và JVM 17.
+Thư viện VAD chạy tại chỗ trên thiết bị, yêu cầu Android API 24 trở lên. API công khai nằm trong package `com.example.vad`. Đầu vào lõi là audio mono 16 kHz. Realtime tự thu PCM16 mono, ưu tiên 16 kHz rồi thử 48 kHz và 44,1 kHz, có FIR resample nội bộ. SDK ưu tiên nguồn `VOICE_RECOGNITION` ở cả ba tần số, sau đó thử lại với nguồn `MIC`. Cấu hình Android hiện tại dùng compileSdk 35, Kotlin 2.1.21 và JVM 17.
 
 ## Lấy artifact
 
@@ -92,11 +92,11 @@ Manifest của AAR có quyền `RECORD_AUDIO`, được merge vào manifest host
 import com.example.vad.RealtimeVad
 import com.example.vad.RealtimeVadException
 import com.example.vad.VadEvent
-import com.example.vad.VadListener
+import com.example.vad.VadFrameListener
 
 // Create once for the host lifecycle.
-val realtime = RealtimeVad(context, object : VadListener {
-    override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long) {
+val realtime = RealtimeVad(context, object : VadFrameListener {
+    override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long, validSamples: Int) {
         // Chuyển cập nhật giao diện sang main thread.
     }
     override fun onError(error: Throwable) {
@@ -120,9 +120,13 @@ Khi người dùng bấm Dừng hoặc ứng dụng ra nền, gọi `realtime.st
 
 `start()` bất đồng bộ, và mỗi lần start được chấp nhận có đúng một `onStopped()`, kể cả lỗi trong lúc khởi tạo. `stop()` yêu cầu dừng bình thường, xử lý hết PCM đã nhận và đệm frame cuối theo hợp đồng. `close()` cũng dừng bất đồng bộ và cấm start về sau. Chờ `onStopped()` trước khi mở recorder khác cần độc quyền microphone. Start khi đang chạy/đang dừng, hoặc sau close, ném `RealtimeVadException` đồng bộ. Có thể start phiên mới từ `onStopped()`; phiên mới đợi callback phiên trước hoàn tất. Không chờ đồng bộ callback từ bên trong callback.
 
+`VadFrameListener` bổ sung `validSamples` (1..512), số mẫu 16 kHz trước khi đệm zero cho frame cuối. Tính thời lượng bằng cách cộng số mẫu này rồi chia 16000. Sau resample, tổng số mẫu là `ceil(N × 16000 / Fs)` khi dừng bình thường. Xác suất và sự kiện vẫn được tính trên đủ 512 mẫu của model. Host chỉ cần xác suất, sự kiện và thời gian xử lý có thể tiếp tục dùng `VadListener.onFrame(probability, event, processingTimeNanos)`. SDK gọi một callback cho mỗi frame.
+
 `onFrame` chạy trên worker inference; `onError` và `onStopped` chạy trên worker capture. `processingTimeNanos` đo inference model và hysteresis, chưa gồm thời gian thu mic, resample, chờ queue và xử lý callback. Callback cần trả về nhanh và chuyển cập nhật UI sang main thread. SDK chỉ thu microphone, không lấy playback audio focus. Host tự quản lý foreground/lifecycle và audio focus. Nếu chính sách host cần ngắt do mất focus, gọi `interruptForAudioFocusLoss()`; đây là kết thúc lỗi, host quyết định có start lại.
 
-Lỗi realtime có `RealtimeVadException.code`: `CLOSED`, `ALREADY_RUNNING`, `INVALID_CONFIGURATION`, `PERMISSION_DENIED`, `MIC_UNAVAILABLE`, `MIC_SILENCED`, `AUDIO_ROUTE_CHANGED`, `AUDIO_READ_FAILED`, `QUEUE_OVERFLOW`, `MODEL_FAILED`, `CALLBACK_FAILED`, `AUDIO_FOCUS_LOST`, `INTERNAL_ERROR`. Lỗi khi start, gồm thiếu quyền, có thể ném đồng bộ; lỗi trong phiên gọi `onError` trước `onStopped`. Host chịu trách nhiệm xin `RECORD_AUDIO` và xử lý từ chối/thu hồi quyền. Phát hiện mic bị ngắt phụ thuộc khả năng quan sát của Android; SDK không suy luận mic bị chiếm chỉ từ PCM toàn số 0.
+Lỗi realtime có `RealtimeVadException.code`: `CLOSED`, `ALREADY_RUNNING`, `INVALID_CONFIGURATION`, `PERMISSION_DENIED`, `MIC_UNAVAILABLE`, `MIC_UNVERIFIED`, `MIC_SILENCED`, `AUDIO_ROUTE_CHANGED`, `AUDIO_READ_FAILED`, `QUEUE_OVERFLOW`, `MODEL_FAILED`, `CALLBACK_FAILED`, `AUDIO_FOCUS_LOST`, `INTERNAL_ERROR`. Lỗi khi start, gồm thiếu quyền, có thể ném đồng bộ; lỗi trong phiên gọi `onError` trước `onStopped`. Host chịu trách nhiệm xin `RECORD_AUDIO` và xử lý từ chối/thu hồi quyền. Phát hiện mic bị ngắt phụ thuộc khả năng quan sát của Android; SDK không suy luận mic bị chiếm chỉ từ PCM toàn số 0.
+
+`MIC_UNVERIFIED` phân biệt trường hợp Android 10+ chưa xác minh được capture sau 2 giây hoặc mất cấu hình thu giữa phiên với `MIC_UNAVAILABLE` khi mic không mở được, dừng thu hoặc không có mẫu. Host dùng `MIC_SILENCED` khi Android báo mic bị chặn hoặc mute hệ thống.
 
 ## Kiểm tra tích hợp
 

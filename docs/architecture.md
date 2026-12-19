@@ -11,12 +11,12 @@ flowchart LR
   Q -->|RealtimeVadInference thread| A[PcmFrameAssembler<br/>chuyển về 16 kHz, frame 512 mẫu = 32 ms]
   A --> S[SileroVad.process<br/>ONNX Silero v5, input 576<br/>512 mẫu + context 64]
   S -->|xác suất mỗi frame| D[VadEventDetector<br/>ngưỡng 0,5 / 0,35<br/>3 frame bắt đầu, 10 frame kết thúc]
-  D -->|SpeechStart / SpeechEnd| L[VadListener.onFrame]
+  D -->|xác suất, SpeechStart / SpeechEnd| L[VadListener / VadFrameListener]
   L -->|callback trên RealtimeVadInference| U[MainActivity<br/>chuyển cập nhật UI sang luồng chính]
   S -.-> N[Không có lọc nhiễu hiện tại]
 ```
 
-`AudioRecord` dùng buffer nội bộ tối thiểu `max(minBytes, rate * 2 / 10)` (ít nhất khoảng 100 ms PCM16). Chunk đọc 20 ms là `ShortArray(sampleRate / 50)`. Khung cuối được đệm 0 rồi xử lý khi dừng bình thường. Không gọi callback UI trực tiếp từ luồng chính.
+`AudioRecord` dùng buffer nội bộ tối thiểu `max(minBytes, rate * 2 / 10)` (ít nhất khoảng 100 ms PCM16). Chunk đọc 20 ms là `ShortArray(sampleRate / 50)`. Khung cuối được đệm 0 rồi xử lý khi dừng bình thường. `VadFrameListener` nhận thêm số mẫu hợp lệ trước khi đệm để tính thời lượng chính xác. App mẫu dùng `RealtimeVad` trên toàn bộ API 24+, chuyển cập nhật UI sang luồng chính và gọi `stop()` khi ra nền. Replay WAV tiếp tục dùng lõi xử lý frame trực tiếp.
 
 Lọc nhiễu chỉ là **thử nghiệm dự kiến**. Trước khi thêm cần đo F1 và CPU trên tập tiếng Việt/thiết bị mục tiêu, rồi đánh giá lợi ích và chi phí.
 
@@ -39,6 +39,8 @@ Một lock bảo vệ chuyển trạng thái và ngăn start trùng. Mỗi strea
 SDK giám sát trạng thái thu, quyền và mute hệ thống khoảng mỗi 100 ms; kiểm tra route theo vòng đọc. Android 10+ có thêm callback thu và xác minh trạng thái client silenced. Khi microphone bị chiếm, route đã nhận thay đổi, lỗi đọc hoặc timeout, SDK kết thúc stream bằng mã lỗi và host có thể thử lại. Audio focus phát âm thanh do host quản lý, host gọi `interruptForAudioFocusLoss()` nếu mất focus cần dừng thu. API 24–28 không có trạng thái client silenced riêng của Android 10. Xem [hợp đồng SDK](spec.md#sdk-android-api-24), [chia sẻ audio input](https://developer.android.com/media/platform/sharing-audio-input) và [audio focus](https://developer.android.com/media/optimize/audio-focus).
 
 SDK bật Kotlin explicit API và đóng gói consumer R8/ProGuard rules bảo vệ JNI của ONNX Runtime. CI kiểm tra model và consumer rules trong AAR release. Test thiết bị kiểm tra vòng đời trên recorder thật và đưa trạng thái mic/route giả lập vào cùng đường xử lý của SDK để xác minh lỗi và giải phóng tài nguyên.
+
+SDK chờ xác minh trước khi đưa PCM vào hàng đợi, báo `MIC_UNVERIFIED` nếu quá 2 giây hoặc mất cấu hình thu sau khi xác minh trên API 29+, và báo `MIC_SILENCED` khi bị chặn. Quan sát chính sách thu và phát callback frame được tuần tự hóa để ngăn phát thêm frame sau khi phát hiện lỗi chính sách.
 
 ### Kiểm tra hiệu năng CI
 

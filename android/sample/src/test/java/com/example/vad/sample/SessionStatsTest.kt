@@ -12,10 +12,7 @@ fun main() {
     oldSegmentsStillContributeToTotal()
     liveTotalNeverDecreases()
     eofDuringUnconfirmedSilenceClosesAtElapsed()
-    micPolicyRequiresVerifiedAccess()
-    micPolicyInterruptionIsTerminal()
-    micPolicyLossIsTerminal()
-    println("8 SessionStats and 3 microphone policy checks passed")
+    println("8 SessionStats checks passed")
 }
 
 private fun sensitivityPresetsMatchRequiredParameters() {
@@ -147,51 +144,4 @@ private fun eofDuringUnconfirmedSilenceClosesAtElapsed() {
     val snapshot = stats.snapshot()
     check(snapshot.totalSpeech == 2065L)
     check(snapshot.segments.single() == SpeechSegment(0L, 2065L))
-}
-
-private fun micPolicyRequiresVerifiedAccess() {
-    val tracker = MicAccessTracker()
-    check(tracker.state == MicAccess.PENDING)
-    tracker.observe(null)
-    check(tracker.state == MicAccess.PENDING)
-    check(!tracker.publishIfAvailable { error("unverified frame published") })
-    tracker.observe(false)
-    check(tracker.state == MicAccess.AVAILABLE)
-    var published = false
-    check(tracker.publishIfAvailable { published = true })
-    check(published)
-    // Quiet PCM is unrelated to system policy.
-    val stats = SessionStats(Sensitivity.DEFAULT)
-    repeat(100) { stats.add(0f, null, 10) }
-    check(tracker.state == MicAccess.AVAILABLE)
-}
-
-private fun micPolicyInterruptionIsTerminal() {
-    val initial = MicAccessTracker()
-    initial.observe(true)
-    check(initial.state == MicAccess.SILENCED)
-    initial.observe(false)
-    check(initial.state == MicAccess.SILENCED)
-
-    val ongoing = MicAccessTracker()
-    ongoing.observe(false)
-    ongoing.observe(true)
-    ongoing.observe(null)
-    ongoing.observe(false)
-    check(ongoing.state == MicAccess.SILENCED)
-    check(!ongoing.publishIfAvailable { error("silenced frame published") })
-    // Retry starts a new stream with a new tracker.
-    val restarted = MicAccessTracker()
-    restarted.observe(false)
-    check(restarted.state == MicAccess.AVAILABLE)
-}
-
-private fun micPolicyLossIsTerminal() {
-    val tracker = MicAccessTracker()
-    tracker.observe(false)
-    tracker.observe(null)
-    check(tracker.state == MicAccess.LOST)
-    check(!tracker.publishIfAvailable { error("lost stream frame published") })
-    tracker.observe(false)
-    check(tracker.state == MicAccess.LOST)
 }

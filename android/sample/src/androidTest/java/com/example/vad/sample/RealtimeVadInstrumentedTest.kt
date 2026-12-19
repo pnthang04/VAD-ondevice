@@ -1,7 +1,11 @@
 package com.example.vad.sample
 
 import android.Manifest
-import android.os.Build
+import android.os.SystemClock
+import android.view.View
+import android.widget.Button
+import android.widget.TextView
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,99 +46,46 @@ class RealtimeVadInstrumentedTest {
     }
 
     @Test
-    fun monitoredMicrophoneCanStartAndStopRepeatedly() {
-        if (Build.VERSION.SDK_INT < 29) return
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        ActivityScenario.launch(MainActivity::class.java).use {
-            repeat(3) { cycle ->
-                val frame = CountDownLatch(1)
-                val done = CountDownLatch(1)
-                val frames = AtomicInteger()
-                val error = AtomicReference<Int?>(null)
-                val engine = MonitoredMicrophone(context, Sensitivity.DEFAULT, { p, _, nanos, samples ->
-                    if (p.isFinite() && p in 0f..1f && nanos >= 0 && samples in 1..FRAME_SAMPLES) {
-                        frames.incrementAndGet()
-                        frame.countDown()
-                    }
-                }) { message ->
-                    error.set(message)
-                    frame.countDown()
-                    done.countDown()
-                }
-                val stop = engine.start()
-                try {
-                    assertTrue("no monitored microphone callback on cycle $cycle", frame.await(30, TimeUnit.SECONDS))
-                    assertTrue("monitored microphone error: ${error.get()}", error.get() == null)
-                    assertTrue("no valid monitored frame", frames.get() > 0)
-                } finally {
-                    stop()
-                    assertTrue("monitored microphone cleanup timed out", done.await(30, TimeUnit.SECONDS))
-                }
-                assertTrue("monitored microphone ended with error: ${error.get()}", error.get() == null)
-            }
+    fun liveScreenReleasesMicrophoneWhenBackgroundedAndCanRestart() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            clickButton(scenario, R.string.start)
+            awaitText(scenario, R.string.listening)
+            scenario.moveToState(Lifecycle.State.CREATED)
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            awaitText(scenario, R.string.start, button = true)
+            clickButton(scenario, R.string.start)
+            awaitText(scenario, R.string.listening)
+            clickButton(scenario, R.string.stop)
+            awaitText(scenario, R.string.start, button = true)
         }
     }
 
-    @Test
-    fun monitoredMicrophoneStopsWhenPolicySilencesAnActiveStream() {
-        if (Build.VERSION.SDK_INT < 29) return
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        ActivityScenario.launch(MainActivity::class.java).use {
-            val access = MicAccessTracker()
-            val frame = CountDownLatch(1)
-            val done = CountDownLatch(1)
-            val frames = AtomicInteger()
-            val error = AtomicReference<Int?>(null)
-            val engine = MonitoredMicrophone(context, Sensitivity.DEFAULT, { _, _, _, _ ->
-                frames.incrementAndGet()
-                frame.countDown()
-            }, access) { message ->
-                error.set(message)
-                frame.countDown()
-                done.countDown()
-            }
-            val stop = engine.start()
-            try {
-                assertTrue("no initial microphone frame", frame.await(30, TimeUnit.SECONDS))
-                assertTrue("microphone did not become active", frames.get() > 0)
-                // Inject the same transition as the recorder's system callback.
-                access.observe(true)
-                val count = frames.get()
-                assertTrue("capture did not stop after being silenced", done.await(30, TimeUnit.SECONDS))
-                assertTrue("incorrect policy error: ${error.get()}", error.get() == R.string.error_mic_silenced)
-                assertTrue("frame published after policy interruption", frames.get() == count)
-            } finally {
-                stop()
-                assertTrue("monitored microphone cleanup timed out", done.await(30, TimeUnit.SECONDS))
-            }
+    private fun findText(activity: MainActivity, message: Int, button: Boolean): TextView? {
+        val text = activity.getString(message)
+        val matches = ArrayList<View>()
+        activity.window.decorView.findViewsWithText(matches, text, View.FIND_VIEWS_WITH_TEXT)
+        return matches.filterIsInstance<TextView>().firstOrNull {
+            it.text.toString() == text && (!button || it is Button && it.isEnabled)
         }
     }
 
-    @Test
-    fun monitoredMicrophoneRejectsSilencedStartup() {
-        if (Build.VERSION.SDK_INT < 29) return
-        val context = InstrumentationRegistry.getInstrumentation().targetContext
-        ActivityScenario.launch(MainActivity::class.java).use {
-            val access = MicAccessTracker().apply { observe(true) }
-            val done = CountDownLatch(1)
-            val frames = AtomicInteger()
-            val error = AtomicReference<Int?>(null)
-            val engine = MonitoredMicrophone(context, Sensitivity.DEFAULT, { _, _, _, _ ->
-                frames.incrementAndGet()
-            }, access) { message ->
-                error.set(message)
-                done.countDown()
-            }
-            val stop = engine.start()
-            try {
-                assertTrue("silenced startup did not terminate", done.await(30, TimeUnit.SECONDS))
-                assertTrue("incorrect startup error: ${error.get()}", error.get() == R.string.error_mic_silenced)
-                assertTrue("silenced startup published a frame", frames.get() == 0)
-            } finally {
-                stop()
-                assertTrue("monitored microphone cleanup timed out", done.await(30, TimeUnit.SECONDS))
-            }
+    private fun clickButton(scenario: ActivityScenario<MainActivity>, message: Int) {
+        scenario.onActivity { activity ->
+            val button = findText(activity, message, button = true)
+                ?: throw AssertionError("Missing enabled button: ${activity.getString(message)}")
+            assertTrue(button.performClick())
         }
+    }
+
+    private fun awaitText(scenario: ActivityScenario<MainActivity>, message: Int, button: Boolean = false) {
+        val deadline = SystemClock.elapsedRealtime() + 30_000
+        do {
+            var found = false
+            scenario.onActivity { activity -> found = findText(activity, message, button) != null }
+            if (found) return
+            SystemClock.sleep(40)
+        } while (SystemClock.elapsedRealtime() < deadline)
+        throw AssertionError("Timed out waiting for resource $message")
     }
 
     private fun checkMicrophoneCycles() {

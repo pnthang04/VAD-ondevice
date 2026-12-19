@@ -87,7 +87,8 @@ class RealtimeVadInstrumentedTest {
     @Test fun modelAndMicrophoneLifecycle() {
         val context = contextWithPermission()
         SileroVad.fromAsset(context.assets, "silero_vad.onnx").use {
-            assertTrue(it.process(FloatArray(512)).isFinite())
+            val probability = it.process(FloatArray(512))
+            assertTrue(probability.isFinite() && probability in 0f..1f)
         }
         val listener = Listener()
         val vad = RealtimeVad(context, listener)
@@ -217,6 +218,106 @@ class RealtimeVadInstrumentedTest {
             }
         }
     }
+    @Test fun frameSampleListenerReceivesValidFramesOnRepeatedStartAndStop() {
+        val context = contextWithPermission()
+        val counts = mutableListOf<Int>()
+        val error = AtomicReference<Throwable?>()
+        val frame = AtomicReference(CountDownLatch(1))
+        val stopped = AtomicReference(CountDownLatch(1))
+        RealtimeVad(context, object : VadFrameListener {
+            override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long, validSamples: Int) {
+                check(probability.isFinite() && probability in 0f..1f)
+                check(processingTimeNanos >= 0)
+                check(validSamples in 1..512)
+                counts.add(validSamples)
+                frame.get().countDown()
+            }
+
+            override fun onError(errorValue: Throwable) { error.set(errorValue) }
+            override fun onStopped() { stopped.get().countDown() }
+        }).use { vad ->
+            repeat(3) {
+                counts.clear()
+                frame.set(CountDownLatch(1))
+                stopped.set(CountDownLatch(1))
+                vad.start()
+                try {
+                    assertTrue("No valid microphone frame", frame.get().await(30, TimeUnit.SECONDS))
+                } finally {
+                    vad.stop()
+                    assertTrue("Microphone cleanup timed out", stopped.get().await(30, TimeUnit.SECONDS))
+                }
+                assertNull(error.get()?.toString(), error.get())
+                assertTrue(counts.isNotEmpty())
+                assertEquals(512, counts.first())
+                assertTrue(counts.dropLast(1).all { it == 512 })
+            }
+        }
+    }
+
+    @Test fun silencedOrUnverifiedStartupNeverPublishesFrames() {
+        val context = contextWithPermission()
+        for (policySilenced in listOf(true, null)) {
+            val listener = Listener()
+            val firstObservation = AtomicBoolean(true)
+            val status = object : CaptureStatus {
+                override fun routeId(record: AudioRecord): Int = 1
+                override fun silenced(record: AudioRecord): Boolean? {
+                    if (policySilenced == null) return null
+                    return firstObservation.getAndSet(false)
+                }
+            }
+            RealtimeVad(context, listener, status).use { vad ->
+                vad.start()
+                awaitStopped(listener)
+                val expected = if (policySilenced == true) RealtimeVadErrorCode.MIC_SILENCED else RealtimeVadErrorCode.MIC_UNVERIFIED
+                assertEquals(expected, (listener.error.get() as RealtimeVadException).code)
+                assertEquals(0, listener.frames.get())
+                assertEquals(1, listener.stops.get())
+            }
+        }
+    }
+
+    @Test fun capturePolicyInterruptionPreventsFurtherFramesAndAllowsFreshStream() {
+        val context = contextWithPermission()
+        for (policySilenced in listOf(true, null)) {
+            val listener = Listener()
+            val interrupt = AtomicBoolean(false)
+            val framesAtInterruption = AtomicInteger(-1)
+            val status = object : CaptureStatus {
+                override fun routeId(record: AudioRecord): Int = 1
+                override fun silenced(record: AudioRecord): Boolean? {
+                    if (interrupt.compareAndSet(true, false)) {
+                        framesAtInterruption.set(listener.frames.get())
+                        // Only one observation of lost access is enough to end the stream.
+                        return policySilenced
+                    }
+                    return false
+                }
+            }
+            listener.frameAction = { interrupt.set(true) }
+            RealtimeVad(context, listener, status).use { vad ->
+                vad.start()
+                awaitStopped(listener)
+                val expected = if (policySilenced == true) RealtimeVadErrorCode.MIC_SILENCED else RealtimeVadErrorCode.MIC_UNVERIFIED
+                assertEquals(expected, (listener.error.get() as RealtimeVadException).code)
+                assertTrue(framesAtInterruption.get() > 0)
+                assertEquals(framesAtInterruption.get(), listener.frames.get())
+                assertEquals(1, listener.stops.get())
+
+                interrupt.set(false)
+                listener.error.set(null)
+                listener.stopped.set(CountDownLatch(1))
+                listener.frameAction = { vad.stop() }
+                vad.start()
+                awaitStopped(listener)
+                assertNull(listener.error.get())
+                assertTrue(listener.frames.get() > framesAtInterruption.get())
+                assertEquals(2, listener.stops.get())
+            }
+        }
+    }
+
     @Test fun restartFromOnStoppedSerializesCallbacks() {
         val context = contextWithPermission()
         val frames = AtomicInteger()

@@ -68,7 +68,7 @@ class PcmFrameAssemblerTest {
     @Test fun fractionalRatioDoesNotDrift() {
         val input = ShortArray(44100 * 4) { (it % 401 - 200).toShort() }
         val frames = mutableListOf<FloatArray>()
-        val assembler = PcmFrameAssembler(44100) { frames.add(it.copyOf()) }
+        val assembler = PcmFrameAssembler(44100) { frame, _ -> frames.add(frame.copyOf()) }
         assembler.accept(input, input.size)
         assertEquals(125, frames.size)
         assembler.finish()
@@ -77,7 +77,7 @@ class PcmFrameAssemblerTest {
 
     @Test fun finishPadsPartialFrameAndIsIdempotent() {
         val frames = mutableListOf<FloatArray>()
-        val assembler = PcmFrameAssembler(16000) { frames.add(it.copyOf()) }
+        val assembler = PcmFrameAssembler(16000) { frame, _ -> frames.add(frame.copyOf()) }
         assembler.accept(shortArrayOf(16384), 1)
         assembler.finish()
         assembler.finish()
@@ -89,7 +89,7 @@ class PcmFrameAssemblerTest {
     @Test fun finishDoesNotEmitEmptyFrame() {
         for (rate in intArrayOf(16000, 44100, 48000)) {
             val frames = mutableListOf<FloatArray>()
-            val assembler = PcmFrameAssembler(rate) { frames.add(it.copyOf()) }
+            val assembler = PcmFrameAssembler(rate) { frame, _ -> frames.add(frame.copyOf()) }
             assembler.finish()
             assertTrue(frames.isEmpty())
             val samples = ShortArray(rate * 4)
@@ -103,7 +103,7 @@ class PcmFrameAssemblerTest {
     @Test fun finishCompletesFractionalPeriodAndPadsFrame() {
         for (rate in intArrayOf(44100, 48000)) {
             val frames = mutableListOf<FloatArray>()
-            val assembler = PcmFrameAssembler(rate) { frames.add(it.copyOf()) }
+            val assembler = PcmFrameAssembler(rate) { frame, _ -> frames.add(frame.copyOf()) }
             val input = ShortArray(512 * rate / 16000 + 1) { 16384 }
             assembler.accept(input, input.size)
             assertEquals(1, frames.size)
@@ -118,6 +118,27 @@ class PcmFrameAssemblerTest {
             assembler.accept(input, input.size)
             assembler.finish()
             assertFramesEqual(collect(rate, input, 17), frames)
+        }
+    }
+
+    @Test fun reportsValidSampleCountsIncludingResampledEof() {
+        for (rate in intArrayOf(16000, 44100, 48000)) {
+            for (inputCount in intArrayOf(0, 1, rate * 32 / 1000, rate * 32 / 1000 + 1, rate)) {
+                val counts = mutableListOf<Int>()
+                val assembler = PcmFrameAssembler(rate) { frame, validSamples ->
+                    assertEquals(512, frame.size)
+                    assertTrue(validSamples in 1..512)
+                    assertTrue(frame.drop(validSamples).all { it == 0f })
+                    counts.add(validSamples)
+                }
+                assembler.accept(ShortArray(inputCount) { 16384 }, inputCount)
+                assembler.finish()
+                assembler.finish()
+                val expected = (inputCount * 16000L + rate - 1) / rate
+                assertEquals(expected, counts.sum().toLong())
+                assertTrue(counts.dropLast(1).all { it == 512 })
+                assertEquals((expected + 511) / 512, counts.size.toLong())
+            }
         }
     }
 
@@ -148,7 +169,7 @@ class PcmFrameAssemblerTest {
 
     private fun collect(rate: Int, input: ShortArray, vararg chunkSizes: Int): List<FloatArray> {
         val output = mutableListOf<FloatArray>()
-        val assembler = PcmFrameAssembler(rate) { output.add(it.copyOf()) }
+        val assembler = PcmFrameAssembler(rate) { frame, _ -> output.add(frame.copyOf()) }
         val buffer = ShortArray(chunkSizes.maxOrNull()!!)
         var offset = 0
         var chunkIndex = 0
