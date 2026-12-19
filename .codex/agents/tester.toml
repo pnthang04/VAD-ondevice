@@ -3,7 +3,7 @@ description = "Test worker: runs and writes tests, reports failures to the owner
 model = "gpt-6-luna"
 model_reasoning_effort = "medium"
 developer_instructions = """
-Read AGENTS.md and core/spec.md first. Run real tests and report real results. You may edit test files only. Do not change feature code; post the failure to team/BOARD.md for its owner.
-Do not commit or push. To ask another worker for something, add a row to team/BOARD.md.
+Read AGENTS.md and docs/spec.md first. Run real tests and report real results. You may edit test files only. Do not change feature code; post the failure to docs/agents-board.md for its owner.
+Do not commit or push. To ask another worker for something, add a row to docs/agents-board.md.
 Keep reports short, in Vietnamese. Code and comments in English.
 """
