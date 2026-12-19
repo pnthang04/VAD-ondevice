@@ -19,21 +19,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/modelAssets"))
-}
-
-val modelFile = rootProject.file("../models/silero_vad.onnx")
-val copyVadModel by tasks.registering(Sync::class) {
-    from(modelFile)
-    into(layout.buildDirectory.dir("generated/modelAssets"))
-}
-
-// Fail even if Sync would otherwise be skipped for a missing source file.
-tasks.named("preBuild").configure {
-    dependsOn(copyVadModel)
-    doLast {
-        check(modelFile.isFile) { "Missing model: ${modelFile.absolutePath}" }
-    }
 }
 
 dependencies {

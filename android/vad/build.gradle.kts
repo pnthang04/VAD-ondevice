@@ -10,7 +10,10 @@ android {
         minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
-    sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("generated/androidTestModel"))
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/modelAssets"))
+    sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("generated/androidTestVectors"))
+    sourceSets["test"].java.srcDir("src/sharedTest/java")
+    sourceSets["androidTest"].java.srcDir("src/sharedTest/java")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -21,7 +24,7 @@ android {
             val repoRoot = rootProject.projectDir.parentFile
             it.systemProperty("vad.repoRoot", repoRoot.absolutePath)
             it.inputs.dir(repoRoot.resolve("testvectors"))
-            it.inputs.file(repoRoot.resolve("models/silero_vad.onnx"))
+            it.inputs.files(repoRoot.resolve("models/silero_vad.onnx"), repoRoot.resolve("models/optimized/silero_vad_16k.onnx"))
         }
     }
 }
@@ -42,14 +45,23 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("com.google.code.gson:gson:2.11.0")
 }
 
-val testModel = rootProject.file("../models/silero_vad.onnx")
-val copyTestModel by tasks.registering(Sync::class) {
-    from(testModel)
-    into(layout.buildDirectory.dir("generated/androidTestModel"))
+val optimizedModel = rootProject.file("../models/optimized/silero_vad_16k.onnx")
+val testVectors = rootProject.file("../testvectors")
+val copyVadAssets by tasks.registering(Sync::class) {
+    from(optimizedModel) { rename { "silero_vad.onnx" } }
+    into(layout.buildDirectory.dir("generated/modelAssets"))
+}
+val copyAndroidTestVectors by tasks.registering(Sync::class) {
+    from(testVectors)
+    into(layout.buildDirectory.dir("generated/androidTestVectors/testvectors"))
 }
 tasks.named("preBuild").configure {
-    dependsOn(copyTestModel)
-    doLast { check(testModel.isFile) { "Missing model: ${testModel.absolutePath}" } }
+    dependsOn(copyVadAssets, copyAndroidTestVectors)
+    doLast {
+        check(optimizedModel.isFile) { "Missing optimized model: ${optimizedModel.absolutePath}" }
+        check(testVectors.isDirectory) { "Missing test vectors: ${testVectors.absolutePath}" }
+    }
 }

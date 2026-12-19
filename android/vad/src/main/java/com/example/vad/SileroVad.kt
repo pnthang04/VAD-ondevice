@@ -23,13 +23,21 @@ class SileroVad private constructor(private val model: ModelSession) : AutoClose
     init {
         try {
             val env = model.env
-            val rate = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asLongBuffer()
-            rate.put(0, 16000L)
-            inputs = mapOf(
+            val inputNames = session.inputNames
+            require(inputNames == setOf("input", "state") || inputNames == setOf("input", "state", "sr")) {
+                "Unsupported Silero model inputs: $inputNames"
+            }
+            val modelInputs = mutableMapOf(
                 "input" to OnnxTensor.createTensor(env, audio, longArrayOf(1, 576)).also { tensors.add(it) },
                 "state" to OnnxTensor.createTensor(env, state, longArrayOf(2, 1, 128)).also { tensors.add(it) },
-                "sr" to OnnxTensor.createTensor(env, rate, longArrayOf()).also { tensors.add(it) },
             )
+            // The bundled 16 kHz graph has no sample-rate input. Keep support for the upstream graph.
+            if ("sr" in inputNames) {
+                val rate = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()).asLongBuffer()
+                rate.put(0, 16000L)
+                modelInputs["sr"] = OnnxTensor.createTensor(env, rate, longArrayOf()).also { tensors.add(it) }
+            }
+            inputs = modelInputs
             outputs = mapOf(
                 "output" to OnnxTensor.createTensor(env, probability, longArrayOf(1, 1)).also { tensors.add(it) },
                 "stateN" to OnnxTensor.createTensor(env, nextState, longArrayOf(2, 1, 128)).also { tensors.add(it) },
