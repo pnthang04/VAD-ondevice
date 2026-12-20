@@ -1,0 +1,129 @@
+﻿<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiểm tra nhãn VAD</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#172533;font:15px/1.5 system-ui,sans-serif}main{max-width:1100px;margin:auto;padding:24px}h1{font-size:26px;margin:0 0 8px}section{background:white;border:1px solid #d8e0e6;border-radius:8px;padding:16px;margin:16px 0}label{display:inline-block;margin:5px 12px 5px 0}button,input{font:inherit}button{border:1px solid #9babb7;border-radius:5px;background:#fff;padding:6px 12px;cursor:pointer}button:hover{background:#e6f1fc}button.primary{background:#155a93;color:white}button:disabled{opacity:.5;cursor:default}input[type=number]{width:108px;padding:5px}canvas{width:100%;height:270px;display:block;touch-action:none;background:#f8fafc;border:1px solid #c5d0db}table{border-collapse:collapse;width:100%}td,th{text-align:left;border-bottom:1px solid #e0e5e9;padding:5px 8px}tr.selected{background:#e2effb}.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.muted{color:#526575}#status{white-space:pre-wrap;color:#174e71}#regions{max-height:340px;overflow:auto}#seek{width:100%}button:focus-visible,input:focus-visible{outline:3px solid #86bff0}small{display:block}
+</style>
+</head>
+<body><main>
+<h1>Kiểm tra nhãn VAD</h1>
+<p class="muted">Mở WAV và nhãn TXT cùng tên. Nghe vùng lời nói, kéo biên xanh hoặc nhập thời gian chính xác. Mọi thao tác diễn ra trên máy.</p>
+<section>
+<label>WAV <input id="wav" type="file" accept=".wav,audio/wav"></label>
+<label>Nhãn <input id="labels" type="file" accept=".txt,.json"></label>
+<label>Danh sách báo nhầm (tùy chọn) <input id="review" type="file" accept=".json"></label>
+<div id="status" role="status">Chưa mở audio.</div>
+</section>
+<section>
+<div class="row"><button id="playAll">Nghe cả file</button><button id="playView">Nghe cửa sổ</button><button id="stop">Dừng</button><button id="zoomIn">Phóng to ×2</button><button id="zoomOut">Thu nhỏ ×2</button><button id="fit">Toàn file</button><span id="window" class="muted"></span></div>
+<input id="seek" type="range" min="0" max="0" value="0" step="0.001" aria-label="Vị trí cửa sổ">
+<canvas id="wave" width="1050" height="270" aria-label="Dạng sóng và biên nhãn"></canvas>
+<small class="muted">Vùng xanh là nhãn lời nói. Nhấp chọn vùng, kéo cạnh để sửa; phóng to để sửa biên sát hơn. Dải đỏ là đoạn báo nhầm được chọn.</small>
+<div class="row"><label>Từ (s) <input id="from" type="number" min="0" step="0.001" value="0"></label><label>Đến (s) <input id="to" type="number" min="0" step="0.001" value="1"></label><button id="listen">Nghe khoảng</button><button id="add">Thêm vùng</button><button id="update">Cập nhật vùng chọn</button><button id="remove">Xóa vùng chọn</button></div>
+</section>
+<section><h2>Đoạn lời nói</h2><div id="regions"><table><thead><tr><th>Đầu (s)</th><th>Cuối (s)</th><th>Thao tác</th></tr></thead><tbody id="list"></tbody></table></div><p><button id="export" class="primary">Xuất TXT</button> <span class="muted">Xuất hợp các đoạn chồng lấn, giữ nguyên file gốc.</span></p></section>
+<section id="reviewSection" hidden><h2>Đoạn báo nhầm cần nghe</h2><div id="reviewList"></div></section>
+</main><script>
+'use strict';
+const el = id => document.getElementById(id);
+const canvas = el('wave'), ctx = canvas.getContext('2d');
+let audio = null, sampleRate = 0, filename = '', regions = [], selected = -1;
+let viewStart = 0, viewWidth = 1, drag = null, player = null, audioContext = null;
+let playbackBuffer = null, review = [], highlighted = null, labelRequest = 0, wavRequest = 0;
+const duration = () => audio ? audio.length/sampleRate : 0;
+const status = message => { el('status').textContent = message; };
+const clamp = (v,min,max) => Math.max(min,Math.min(max,v));
+const timeText = t => t.toFixed(3);
+function decodeWave(buffer) {
+  const data = new DataView(buffer);
+  const tag = i => String.fromCharCode(...new Uint8Array(buffer,i,4));
+  if (data.byteLength < 12 || tag(0)!=='RIFF' || tag(8)!=='WAVE') throw Error('WAV RIFF không hợp lệ');
+  let format, channels, rate, bits, offset, size;
+  for(let i=12;i+8<=data.byteLength;) {
+    const name=tag(i), n=data.getUint32(i+4,true), start=i+8;
+    if(start+n>data.byteLength) throw Error('WAV bị thiếu dữ liệu');
+    if(name==='fmt '){ format=data.getUint16(start,true); channels=data.getUint16(start+2,true); rate=data.getUint32(start+4,true); bits=data.getUint16(start+14,true); }
+    if(name==='data'){offset=start;size=n;}
+    i=start+n+(n%2);
+  }
+  if(channels!==1 || rate!==16000 || offset===undefined || !size || !((format===1&&bits===16)||(format===3&&bits===32))) throw Error('Cần WAV mono 16 kHz PCM16 hoặc float32');
+  const stride=bits/8;
+  if(size%stride) throw Error('WAV thiếu mẫu cuối');
+  const samples=new Float32Array(size/stride);
+  for(let i=0;i<samples.length;i++){
+    const v=format===1?data.getInt16(offset+i*stride,true)/32768:data.getFloat32(offset+i*stride,true);
+    if(!Number.isFinite(v)) throw Error('Mẫu WAV không hợp lệ');
+    samples[i]=clamp(v,-1,1);
+  }
+  return {samples,rate};
+}
+function validate(a,b){
+  if(!Number.isFinite(a)||!Number.isFinite(b)||a<0||b<=a||b>duration()+0.000001||a>=duration()) throw Error('Cần 0 ≤ đầu < cuối ≤ thời lượng WAV');
+  return [a,Math.min(b,duration())];
+}
+function parseLabels(text, json){
+  const pairs=json?(()=>{const v=JSON.parse(text);if(!Array.isArray(v.timestamps_start)||v.timestamps_start.length!==v.timestamps_end?.length)throw Error('JSON nhãn không hợp lệ');return v.timestamps_start.map((a,i)=>[a,v.timestamps_end[i]]);})():text.replace(/^\uFEFF/,'').split(/\r?\n/).filter(s=>s.trim()).map(s=>{const v=s.split('\t');if(v.length<2||v.length>3||!v[0].trim()||!v[1].trim())throw Error('TXT cần hai cột thời gian cách tab');return [Number(v[0]),Number(v[1])];});
+  return pairs.map(([a,b])=>validate(a,b)).sort((a,b)=>a[0]-b[0]);
+}
+function union(pairs){
+  const result=[];
+  for(const [a,b] of pairs.map(([a,b])=>validate(a,b)).sort((a,b)=>a[0]-b[0])){
+    const last=result.at(-1);
+    if(last&&a<=last[1])last[1]=Math.max(last[1],b);else result.push([a,b]);
+  }
+  return result;
+}
+function setView(start,width){
+  if(!audio)return;
+  viewWidth=clamp(width,Math.min(.05,duration()),duration());viewStart=clamp(start,0,duration()-viewWidth);
+  el('seek').max=Math.max(0,duration()-viewWidth);el('seek').value=viewStart;draw();
+}
+function focusRange(a,b){const width=Math.min(duration(),Math.max(.5,(b-a)*1.5));setView((a+b-width)/2,width);}
+function fields(a,b){el('from').value=a.toFixed(9);el('to').value=b.toFixed(9);}
+function select(i,focus=false){selected=i;if(i>=0){const [a,b]=regions[i];fields(a,b);if(focus)focusRange(a,b);}renderList();draw();}
+function draw(){
+  const w=canvas.width,h=canvas.height;ctx.clearRect(0,0,w,h);ctx.fillStyle='#f8fafc';ctx.fillRect(0,0,w,h);
+  if(!audio)return;
+  const x=t=>(t-viewStart)/viewWidth*w;
+  if(highlighted){ctx.fillStyle='#fbcac4';ctx.fillRect(x(highlighted[0]),0,x(highlighted[1])-x(highlighted[0]),h);}
+  regions.forEach(([a,b],i)=>{ctx.fillStyle=i===selected?'#acd5f5':'#deedf9';ctx.fillRect(x(a),0,x(b)-x(a),h);ctx.strokeStyle=i===selected?'#155a93':'#5095c4';ctx.lineWidth=i===selected?3:1;for(const t of [a,b]){ctx.beginPath();ctx.moveTo(x(t),0);ctx.lineTo(x(t),h);ctx.stroke();}});
+  ctx.strokeStyle='#2a4153';ctx.lineWidth=1;ctx.beginPath();
+  for(let p=0;p<w;p++){
+    const start=Math.floor((viewStart+p/w*viewWidth)*sampleRate),end=Math.min(audio.length,Math.max(start+1,Math.ceil((viewStart+(p+1)/w*viewWidth)*sampleRate)));
+    let lo=1,hi=-1;for(let i=start;i<end;i++){lo=Math.min(lo,audio[i]);hi=Math.max(hi,audio[i]);}
+    ctx.moveTo(p,h/2-hi*(h/2-22));ctx.lineTo(p,h/2-lo*(h/2-22));
+  }ctx.stroke();
+  ctx.fillStyle='#172533';ctx.font='12px system-ui';for(let i=0;i<=5;i++){const p=i*w/5;ctx.fillText(timeText(viewStart+i*viewWidth/5),Math.min(w-55,p+3),17);}
+  el('window').textContent=`${timeText(viewStart)} – ${timeText(viewStart+viewWidth)} s / ${timeText(duration())} s`;
+}
+function renderList(){
+  el('list').replaceChildren();regions.forEach(([a,b],i)=>{const tr=document.createElement('tr');if(i===selected)tr.className='selected';
+    for(const time of [a,b]){const td=document.createElement('td');td.textContent=timeText(time);tr.append(td);}
+    const td=document.createElement('td');for(const [label,fn] of [['Chọn',()=>select(i,true)],['Nghe',()=>{select(i,true);play(a,b);} ]]){const button=document.createElement('button');button.textContent=label;button.onclick=fn;td.append(button,' ');}tr.append(td);el('list').append(tr);});
+}
+function renderReview(){
+  el('reviewList').replaceChildren();el('reviewSection').hidden=!review.length;
+  for(const row of review.filter(r=>r.file.split(/[\\/]/).at(-1)===filename)){
+    const button=document.createElement('button');button.textContent=`${row.config||''} ${timeText(row.start_s)} s · ${timeText(row.duration_s)} s`;
+    button.onclick=()=>{try{highlighted=validate(row.start_s,row.start_s+row.duration_s);fields(...highlighted);focusRange(...highlighted);play(...highlighted);}catch(e){status(e.message);}};el('reviewList').append(button,' ');
+  }
+}
+function stop(){if(player){try{player.stop();}catch{}player=null;}}
+async function play(a,b){try{[a,b]=validate(a,b);stop();audioContext??=new AudioContext();await audioContext.resume();if(!playbackBuffer){playbackBuffer=audioContext.createBuffer(1,audio.length,sampleRate);playbackBuffer.copyToChannel(audio,0);}const source=audioContext.createBufferSource();source.buffer=playbackBuffer;source.connect(audioContext.destination);source.onended=()=>{if(player===source)player=null;};player=source;source.start(0,a,b-a);}catch(e){status(e.message);}}
+function readFields(){return validate(Number(el('from').value),Number(el('to').value));}
+function action(fn){return ()=>{try{if(!audio)throw Error('Mở WAV trước');fn();}catch(e){status(e.message);}};}
+el('wav').onchange=async()=>{const file=el('wav').files[0];if(!file)return;if(regions.length&&!confirm('Mở WAV mới và bỏ nhãn đang chỉnh?'))return;const request=++wavRequest;++labelRequest;try{const decoded=decodeWave(await file.arrayBuffer());if(request!==wavRequest)return;stop();audio=decoded.samples;sampleRate=decoded.rate;filename=file.name;playbackBuffer=null;regions=[];selected=-1;highlighted=null;el('labels').value='';setView(0,duration());fields(0,Math.min(1,duration()));renderList();renderReview();status(`${filename} · ${timeText(duration())} s. Mở nhãn tương ứng.`);}catch(e){status(e.message);}};
+el('labels').onchange=async()=>{const file=el('labels').files[0];if(!file)return;const request=++labelRequest;try{if(!audio)throw Error('Mở WAV trước');const text=await file.text();if(request!==labelRequest)return;if(file.name.replace(/\.(txt|json)$/i,'')!==filename.replace(/\.wav$/i,''))throw Error('Tên WAV và nhãn phải khớp');regions=union(parseLabels(text,file.name.endsWith('.json')));select(-1);status(`${filename}: ${regions.length} vùng nhãn.`);}catch(e){status(e.message);}};
+el('review').onchange=async()=>{try{const data=JSON.parse(await el('review').files[0].text());review=Array.isArray(data)?data:Object.entries(data.diagnostics.viyt).flatMap(([config,v])=>v.longest.map(r=>({...r,config})));renderReview();}catch(e){status(e.message);}};
+el('playAll').onclick=action(()=>play(0,duration()));el('playView').onclick=action(()=>play(viewStart,viewStart+viewWidth));el('stop').onclick=stop;el('listen').onclick=action(()=>play(...readFields()));
+el('zoomIn').onclick=action(()=>setView(viewStart+viewWidth/4,viewWidth/2));el('zoomOut').onclick=action(()=>setView(viewStart-viewWidth/2,viewWidth*2));el('fit').onclick=action(()=>setView(0,duration()));el('seek').oninput=()=>setView(Number(el('seek').value),viewWidth);
+el('add').onclick=action(()=>{regions.push(readFields());select(regions.length-1);});el('update').onclick=action(()=>{if(selected<0)throw Error('Chọn vùng trước');regions[selected]=readFields();select(selected);});el('remove').onclick=action(()=>{if(selected<0)throw Error('Chọn vùng trước');regions.splice(selected,1);select(-1);});
+const pointerTime=e=>viewStart+clamp((e.clientX-canvas.getBoundingClientRect().left)/canvas.getBoundingClientRect().width,0,1)*viewWidth;
+canvas.onpointerdown=e=>{if(!audio)return;const t=pointerTime(e),tol=8*viewWidth/canvas.getBoundingClientRect().width;let best=tol;drag=null;regions.forEach((r,i)=>r.forEach((v,edge)=>{const d=Math.abs(t-v);if(d<best){best=d;drag={i,edge};}}));if(drag){select(drag.i);canvas.setPointerCapture(e.pointerId);}else{const i=regions.findIndex(([a,b])=>a<=t&&t<b);if(i>=0)select(i);else{select(-1);fields(t,Math.min(duration(),t+.5));}}};
+canvas.onpointermove=e=>{if(!drag)return;const r=regions[drag.i],t=pointerTime(e),step=1/sampleRate;r[drag.edge]=drag.edge===0?clamp(t,0,r[1]-step):clamp(t,r[0]+step,duration());fields(...r);draw();};
+canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;renderList();};
+el('export').onclick=action(()=>{const txt=union(regions).map(([a,b])=>`${a.toFixed(9)}\t${b.toFixed(9)}\tspeech\n`).join('');const url=URL.createObjectURL(new Blob([txt],{type:'text/plain;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download=filename.replace(/\.wav$/i,'.txt');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);status('Đã xuất TXT. Lưu trong thư mục nhãn dev riêng.');});
+</script></body></html>

@@ -40,6 +40,28 @@ data/.venv/Scripts/python.exe -B -m pytest reference -q --basetemp data/pytest-h
 | [AISHELL-4](https://openslr.org/111/) | CC BY-SA 4.0, tiếng Quan thoại, có nhãn speech theo người nói. Archive test 5,2 GB vượt giới hạn, chưa xác minh được nguồn tải từng file kèm nhãn người kiểm. |
 | [Multi-Talker-SD](https://huggingface.co/datasets/yihao005/Multi-Talker-SD), [multilingual-diarization-test](https://huggingface.co/datasets/misterkuka/multilingual-diarization-test) | Nhãn RTTM từ cách ghép hội thoại tổng hợp Anh/Quan thoại hoặc các ngôn ngữ châu Âu, chưa có biên được người nghe kiểm chứng. |
 
+## Công cụ kiểm tra và sửa nhãn offline
+
+Mở [reference/label_editor.html](../reference/label_editor.html) trực tiếp bằng trình duyệt. Công cụ dùng WAV mono 16 kHz PCM16 hoặc float32, xử lý dạng sóng và phát âm thanh bằng API trình duyệt, không tải thư viện hoặc gửi dữ liệu qua mạng.
+
+1. Chọn WAV trong danh sách [20 file dev](evaluation.md#20-file-dev-để-gán-nhãn-tay) và TXT cùng tên ở `data/public/eval/dev/clean` hoặc `data/public/eval/dev/5db`.
+2. Nghe cả file, chọn vùng trong bảng, phóng to và kéo cạnh xanh đến biên nghe được. Có thể nhập trực tiếp đầu/cuối theo giây, nghe khoảng đã nhập, thêm hoặc xóa vùng. Gán cả giọng nền nghe được. Ghi riêng trường hợp còn nghi ngờ để người thứ hai kiểm tra.
+3. Xuất TXT UTF-8. Lưu vào `data/manual-dev/clean/` hoặc `data/manual-dev/5db/`, giữ nguyên tên của WAV. Giữ nhãn RMS gốc để đối chiếu. TXT rỗng hợp lệ với file chỉ có nền.
+4. Chấm lại nhãn đã sửa bằng hai cấu hình cố định A/B đồng thời với lệnh dưới đây. Lệnh nhận WAV từ thư mục gốc và chỉ đánh giá file có TXT trong thư mục nhãn sửa.
+
+```powershell
+data/.venv/Scripts/python.exe -B reference/standard_eval.py --manual-labels data/manual-dev/clean --audio-directory data/public/eval/dev/clean --output data/manual-dev/clean-results.json
+data/.venv/Scripts/python.exe -B reference/standard_eval.py --manual-labels data/manual-dev/5db --audio-directory data/public/eval/dev/5db --output data/manual-dev/5db-results.json
+```
+
+Có thể dùng `reference/evaluate.py` theo hướng dẫn bên dưới nếu đã đặt WAV PCM16 cạnh TXT. Đầu ra chuẩn của HTML gồm đầu, cuối và `speech` cách nhau bằng tab. Các vùng trùng được hợp nhất khi xuất.
+
+Để nghe đoạn báo nhầm ViYT-Diar, mở WAV tương ứng trong `data/human_vad/viyt/`, nhãn JSON gốc cùng tên hoặc TXT trong `data/human_vad/review_labels/`, sau đó mở `data/human_vad/standard_results.json` tại ô danh sách báo nhầm. Công cụ hiện các khoảng của A/B thuộc WAV đang mở; nhấp một khoảng để nghe và thấy dải đỏ. Nếu sửa nhãn phục vụ kiểm tra sai biệt, xuất vào `data/manual-viyt/` và chấm cố định A/B bằng lệnh sau. Ghi nhận đây là nhãn được nghe lại sau khi đã xem kết quả model, vì có nguy cơ thiên lệch kiểm tra.
+
+```powershell
+data/.venv/Scripts/python.exe -B reference/standard_eval.py --manual-labels data/manual-viyt --audio-directory data/human_vad/viyt --output data/manual-viyt/review-results.json
+```
+
 ## Bộ dữ liệu đánh giá VAD tiếng Việt
 
 **Tình trạng:** Đã đo các chỉ số VAD trên giọng đọc tiếng Việt từ FLEURS với nhãn RMS tổng hợp, nhiễu ESC-10 và các điều kiện điện thoại mô phỏng bổ sung DEMAND, RIR-Bench-Hard. Chưa có bộ thu hội thoại tiếng Việt bằng điện thoại với nhãn nghe thủ công, chưa đánh giá riêng ba vùng giọng và chưa đo hiệu năng trên thiết bị thật. Xem [kết quả đánh giá](evaluation.md).

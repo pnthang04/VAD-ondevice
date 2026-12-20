@@ -1,44 +1,259 @@
 # Đánh giá VAD
 
-## Đánh giá bổ sung trên nhãn có người kiểm (20/12/2026)
+## Tổng kết đánh giá chuẩn (20/12/2026)
 
-Đã chạy Silero VAD gốc trên 42 bản ghi, 122,62 phút (229.929 frame) từ bốn nguồn, gồm ViYT-Diar tiếng Việt có nhãn thủ công. Tải 257,77 MB. Chi tiết giấy phép, nguồn và cách tải xem [docs/data.md](data.md).
+**Chưa đủ cơ sở xác nhận chất lượng VAD cho ứng dụng điện thoại tiếng Việt.** ViYT-Diar có nhãn tay là đối chứng tiếng Việt quan trọng nhất hiện có. FAR của A/B trên 4,44 phút non-speech là 63,12%/76,78%, trong khi FLEURS sạch có 1,53 phút non-speech và FAR 0,87%/2,41%. Hai phép đo được lặp lại và khớp kết quả trước đây. Khoảng lặng chèn trong FLEURS khiến phép đo FAR sạch dễ hơn nhiều. ViYT-Diar có cả báo nhầm do giữ trạng thái và xác suất cao kéo dài xa biên nhãn. Cần nghe các đoạn này để xác định nội dung âm thanh và kiểm tra nhãn nguồn.
 
-Khóa hai cấu hình trước khi chấm. A = 0,50 / 0,35 / 320 ms (mặc định), B = 0,25 / 0,15 / 480 ms. Cả hai giữ min speech 96 ms. Model SHA-256 `f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31`, ONNX Runtime 1.32.0 CPU (1 thread intra/inter-op), NumPy 1.26.4.
+A = mặc định 0,50/0,35, 320 ms giữ im lặng. B = 0,25/0,15, 480 ms đã chọn từ dev FLEURS ở lượt trước. Cả hai dùng min speech 96 ms. E = đối chứng RMS NumPy. Không chọn lại ngưỡng A/B hoặc điều chỉnh ngưỡng E bằng test.
 
-| Bộ | File | Phút | Frame speech / tổng | Frame bỏ qua khi có collar |
-|---|---:|---:|---:|---:|
-| ViYT-Diar | 20 | 20,83 | 30.731 / 39.061 | 11.127 (28,49%) |
-| Indic DiarBench | 12 | 34,96 | 61.483 / 65.561 | 3.742 (5,71%) |
-| VoxConverse | 8 | 35,36 | 56.841 / 66.300 | 7.694 (11,60%) |
-| AMI | 2 | 31,47 | 45.516 / 59.007 | 4.329 (7,34%) |
+### Phạm vi và độ tin cậy của nhãn
 
-F1 / Miss / FAR tính theo phần trăm, gộp TP/FP/FN/TN từng bộ (micro). Collar bỏ frame có trung điểm nằm trong vòng ±250 ms quanh biên speech/non-speech của hợp nhãn mọi người nói, tức cửa sổ 500 ms. Không loại biên chuyển người nói bên trong vùng speech, hoặc biên đầu/cuối file. Kết quả không collar là chỉ số chính.
+| Bộ test đã có | File / phút audio | Non-speech theo mốc nhãn (phút) | Người/máy gán nhãn và giới hạn |
+|---|---:|---:|---|
+| ViYT-Diar | 20 / 20,83 | 4,440 | Tác giả gán tay diarization, 20/100 video tiếng Việt. Mốc speaker được hợp nhất. Chưa nghe lại nhãn và chưa xác minh mic/vùng giọng; phù hợp đánh giá theo nhãn công bố, chưa đủ đại diện điện thoại. |
+| Indic DiarBench | 12 / 34,96 | 2,183 | ASR rồi chuyên viên sửa biên/thời gian/người nói, kiểm tra chất lượng; 4 ngôn ngữ, 7 nguồn thu. Có phụ thuộc giữa các file cùng nguồn. |
+| VoxConverse | 8 / 35,36 | 5,046 | Nhãn audio-visual tự động được người kiểm/sửa, độ chính xác biên mục tiêu 100 ms; video công khai, quy ước pause và tiếng cười riêng. |
+| AMI | 2 / 31,47 | 7,196 | Người chỉnh vùng lời trên mix headset tiếng Anh; hướng dẫn có đệm lặng. Chỉ hai cuộc họp nên suy rộng rất yếu. |
+| FLEURS + ESC-10 | 24 / 16,42 mỗi SNR | 1,526 mỗi SNR | Nhãn RMS máy, 72 câu đọc tiếng Việt ghép ba câu mỗi WAV, năm điều kiện dùng lại cùng câu; khoảng lặng ngoài câu ghép là mốc tổng hợp. Nhãn có thể gồm nền/âm nhẹ/ngừng nội câu. Chủ yếu đo độ nhạy theo điều kiện tạo mẫu. |
 
-| Bộ | Cấu hình | F1 / Miss / FAR (0 ms) | F1 / Miss / FAR (±250 ms) |
+Nguồn, mốc revision, giấy phép, cách hợp speaker và loại thẻ tiếng động Indic được lưu ở [docs/data.md](data.md). Không tải thêm dữ liệu hoặc chạy lại quy trình tìm nguồn. Kết quả 42 file human của lượt trước lưu ở `data/human_vad/results.json`; để có xác suất từng frame phục vụ phân rã và phép đo đoạn, chạy inference lại trên chính WAV/nhãn đã khóa, đối chiếu TP/FP/FN/TN từng file với kết quả cũ. Tất cả 42/42 khớp ở A/B. F1, Miss, FAR của 10 tổ hợp FLEURS test (năm SNR × A/B) cũng khớp chính xác `data/public/eval/results.json`.
+
+### Định nghĩa phép đo
+
+- Frame 512 mẫu (32 ms), nhãn speech nếu trung điểm phần audio thực thuộc hợp vùng speech. Dự đoán là trạng thái sau frame. F1 = 2TP/(2TP+FP+FN), Miss = FN/(TP+FN), FAR = FP/(FP+TN); gộp số đếm micro. Cột phút non-speech của bảng FAR là `(FP+TN) × 0,032 / 60` (phút frame tương đương, gồm frame cuối ngắn); bảng phạm vi ở trên dùng thời lượng nhãn liên tục.
+- Đoạn dự đoán là khoảng từ quyết định bắt đầu đến quyết định kết thúc tại cuối frame, đóng ở EOF. Một đoạn nhãn được phát hiện nếu giao với ít nhất một đoạn dự đoán có độ dài dương. Một dự đoán dài có thể phát hiện nhiều đoạn nhãn. Báo giả/phút = số đoạn dự đoán hoàn toàn ngoài mọi đoạn nhãn chia phút audio toàn file. FP nối với speech thật không tính là một báo giả riêng; FAR và danh sách FP liên tục vẫn ghi nhận chúng.
+- Độ lệch đầu/cuối tính theo ms có dấu, bằng đầu đoạn dự đoán giao đầu tiên trừ đầu nhãn và cuối đoạn dự đoán giao cuối cùng trừ cuối nhãn. Âm là sớm, dương là muộn. Chỉ tính đoạn phát hiện; bỏ offset khi đầu ra kết thúc tại EOF (không xác định đuôi đầy đủ). Một dự đoán nối qua nhiều đoạn nhãn có thể làm độ lệch đầu âm nhiều giây, cuối dương nhiều giây. Trung vị và p95 là phân vị có dấu, không phải phân vị tuyệt đối.
+- Phần đầu bị cắt là khoảng từ onset nhãn đến lần bật speech đầu tiên còn trong vùng, bằng 0 nếu speech đã bật tại onset. Đoạn bỏ sót hoàn toàn tính cả thời lượng vùng nhãn. Báo tỷ lệ vùng có phần đầu bị cắt, trung vị và p95 trên mọi vùng. Giả định không có pre-roll và lấy audio kể từ quyết định; đây là mất mốc nhãn, không đo mất âm vị hay độ trễ callback điện thoại.
+- CI 95% percentile bootstrap 1.000 lần, RNG NumPy `default_rng(20261220)`, lấy lại nguyên file có hoàn lại, số file mỗi lần bằng số file của nhóm. Mỗi lần tính lại micro và phân vị vùng từ các file được rút. Bảng CI tính theo file audio; 12 file Indic gồm 7 nguồn thu, vì vậy CI có thể quá hẹp. Năm SNR của FLEURS báo riêng vì dùng lại bản gốc. CI chỉ phản ánh biến thiên giữa file trong mẫu, không bao phủ sai nhãn, lệch nguồn thu, sai lệch lựa chọn mẫu hay thiết bị. CI [100–100] cho recall khi không gặp vùng bỏ sót chỉ mô tả mẫu quan sát; AMI hai file không đủ ước lượng độ bất định ngoài mẫu. Các trường không xác định ghi `null` trong JSON, cùng số lượt bootstrap hợp lệ.
+
+### Kết quả frame và khoảng tin cậy 95%
+
+Mỗi ô là % [CI 95%]. E lấy RMS trong phần mẫu thực của frame, dBFS = 20 log10(RMS), sàn biểu diễn −120 dBFS; bật speech nếu mức ≥ ngưỡng. Không hysteresis trong E. Quét −80 đến −10 dBFS, bước 2 dB trên 80 WAV dev FLEURS (16 file × 5 SNR), tối đa F1 micro, hòa chọn ngưỡng thấp hơn. Ngưỡng đã chọn **−56 dBFS**, F1 dev 96,18%, khóa trước khi chấm tất cả test. Đối chứng này phụ thuộc trực tiếp nhãn xuất phát từ RMS trên dev, nên rất có lợi trên FLEURS sạch.
+
+| Bộ | Cấu hình | Non-speech (phút frame) | F1 (%) | Miss (%) | FAR (%) |
+|---|---|---:|---:|---:|---:|
+| ViYT-Diar | A | 4,443 | 91,32 [86,62–94,62] | 1,60 [1,16–2,08] | 63,12 [48,41–76,58] |
+| ViYT-Diar | B | 4,443 | 90,28 [85,25–93,72] | 0,60 [0,45–0,81] | 76,78 [64,40–87,49] |
+| ViYT-Diar | E | 4,443 | 89,16 [83,90–92,80] | 0,57 [0,06–1,36] | 87,06 [75,66–94,57] |
+| Indic | A | 2,175 | 97,51 [96,85–98,08] | 3,27 [2,44–4,17] | 25,18 [18,34–34,14] |
+| Indic | B | 2,175 | 97,94 [97,25–98,48] | 1,29 [0,93–1,73] | 42,94 [36,15–52,57] |
+| Indic | E | 2,175 | 94,79 [93,47–96,15] | 8,39 [5,92–10,96] | 25,26 [12,13–38,49] |
+| VoxConverse | A | 5,045 | 95,74 [93,10–97,54] | 2,36 [1,24–3,83] | 38,01 [34,29–43,23] |
+| VoxConverse | B | 5,045 | 94,57 [90,90–97,12] | 0,80 [0,26–1,54] | 63,73 [58,57–68,47] |
+| VoxConverse | E | 5,045 | 91,67 [87,05–95,23] | 4,01 [2,30–7,09] | 80,70 [62,83–88,22] |
+| AMI | A | 7,195 | 93,27 [92,06–94,78] | 10,34 [6,20–13,48] | 8,78 [5,40–12,33] |
+| AMI | B | 7,195 | 94,82 [94,26–95,52] | 5,39 [2,37–7,68] | 16,70 [13,29–20,30] |
+| AMI | E | 7,195 | 82,65 [79,65–85,68] | 16,48 [0,00–29,00] | 62,64 [27,20–100,00] |
+| FLEURS sạch | A | 1,527 | 84,24 [82,53–85,82] | 27,16 [24,78–29,73] | 0,87 [0,00–2,03] |
+| FLEURS sạch | B | 1,527 | 88,57 [87,20–89,91] | 20,32 [18,16–22,54] | 2,41 [0,85–4,22] |
+| FLEURS sạch | E | 1,527 | 99,90 [99,86–99,93] | 0,08 [0,02–0,15] | 1,26 [1,01–1,52] |
+| FLEURS +20 dB | A | 1,527 | 84,33 [82,64–85,88] | 27,01 [24,66–29,55] | 1,22 [0,25–2,42] |
+| FLEURS +20 dB | B | 1,527 | 88,84 [87,53–90,11] | 19,81 [17,70–21,97] | 3,28 [1,53–5,32] |
+| FLEURS +20 dB | E | 1,527 | 96,07 [95,42–96,62] | 0,04 [0,00–0,08] | 79,40 [73,28–85,80] |
+| FLEURS +10 dB | A | 1,527 | 84,60 [82,91–86,16] | 26,63 [24,24–29,12] | 0,91 [0,00–2,08] |
+| FLEURS +10 dB | B | 1,527 | 89,63 [88,49–90,72] | 18,01 [15,97–20,08] | 9,43 [4,87–14,91] |
+| FLEURS +10 dB | E | 1,527 | 95,79 [95,08–96,41] | 0,28 [0,07–0,55] | 82,79 [76,56–88,89] |
+| FLEURS +5 dB | A | 1,527 | 84,98 [83,27–86,50] | 25,98 [23,62–28,56] | 1,68 [0,53–2,95] |
+| FLEURS +5 dB | B | 1,527 | 90,47 [89,26–91,65] | 16,15 [13,89–18,32] | 14,66 [9,38–21,04] |
+| FLEURS +5 dB | E | 1,527 | 95,24 [94,47–95,92] | 1,38 [0,77–2,09] | 82,72 [76,49–88,79] |
+| FLEURS 0 dB | A | 1,527 | 84,77 [82,55–86,62] | 26,25 [23,42–29,54] | 2,58 [1,08–4,41] |
+| FLEURS 0 dB | B | 1,527 | 90,67 [89,45–91,78] | 15,26 [12,97–17,59] | 21,19 [14,62–27,97] |
+| FLEURS 0 dB | E | 1,527 | 93,56 [92,82–94,30] | 4,66 [3,18–6,23] | 82,58 [76,34–88,67] |
+
+Trên ViYT-Diar, A hơn E 2,16 điểm phần trăm F1 và giảm FAR 23,94 điểm, B hơn E 1,12 điểm F1 và giảm FAR 10,28 điểm; E có Miss thấp hơn A. Trên FLEURS sạch E đạt F1 99,90% so với A 84,24%, B 88,57% do cách nhãn RMS và im lặng chèn có lợi cho năng lượng. Trên FLEURS +5 dB E có FAR 82,72% trên 1,527 phút frame non-speech, trong khi A/B là 1,68%/14,66% trên cùng mẫu số. F1 của E vẫn cao do speech chiếm khoảng 91% frame. Số điểm hơn/kém là hiệu số điểm ước lượng; chưa có kiểm định chênh lệch ghép cặp. Không xem F1 sạch hoặc F1 micro trên bộ nhiều speech là bằng chứng model nhận đúng biên lời.
+
+### Kết quả theo đoạn
+
+Đơn vị lệch đầu/cuối và phần đầu cắt là ms, mỗi cặp là trung vị / p95. Cột phát hiện ghi số đoạn và tỷ lệ [CI], báo giả/phút kèm CI. Phần đầu cắt gồm cả vùng bỏ sót. CI riêng cho mọi phân vị thời gian, tỷ lệ cắt, số vùng dùng tính offset và số lượt bootstrap hợp lệ trong JSON kết quả.
+
+| Bộ | Cấu hình | Phát hiện, % [CI] | Báo giả/phút [CI] | Lệch đầu | Lệch cuối | Đầu cắt (%) | Đầu cắt (ms) |
+|---|---|---|---:|---:|---:|---:|---:|
+| ViYT-Diar | A | 464/464, 100,0 [100,0–100,0] | 0,38 [0,05–0,92] | -2160 / 159 | 2284 / 28130 | 28,7 | 0 / 159 |
+| ViYT-Diar | B | 464/464, 100,0 [100,0–100,0] | 0,19 [0,05–0,35] | -8955 / 121 | 7849 / 44249 | 12,7 | 0 / 121 |
+| ViYT-Diar | E | 464/464, 100,0 [100,0–100,0] | 2,26 [0,93–3,83] | -7097 / 29 | 3286 / 49614 | 22,4 | 0 / 29 |
+| Indic | A | 137/137, 100,0 [100,0–100,0] | 0,20 [0,09–0,32] | 92 / 156 | 258 / 10182 | 77,4 | 92 / 156 |
+| Indic | B | 137/137, 100,0 [100,0–100,0] | 0,20 [0,05–0,39] | 60 / 126 | 481 / 20802 | 59,1 | 60 / 126 |
+| Indic | E | 137/137, 100,0 [100,0–100,0] | 3,17 [1,52–5,53] | 28 / 62 | -60 / 3387 | 54,0 | 28 / 62 |
+| VoxConverse | A | 284/286, 99,3 [98,5–100,0] | 0,40 [0,06–0,88] | -16 / 188 | 589 / 20394 | 48,6 | 0 / 209 |
+| VoxConverse | B | 286/286, 100,0 [100,0–100,0] | 0,23 [0,00–0,54] | -5932 / 162 | 5210 / 79599 | 26,9 | 0 / 162 |
+| VoxConverse | E | 286/286, 100,0 [100,0–100,0] | 1,64 [0,93–2,53] | -2385 / 55 | 2432 / 44444 | 13,3 | 0 / 55 |
+| AMI | A | 141/153, 92,2 [87,2–98,5] | 0,25 [0,06–0,50] | 160 / 651 | 304 / 2364 | 84,3 | 160 / 904 |
+| AMI | B | 146/153, 95,4 [91,9–100,0] | 0,35 [0,17–0,57] | 144 / 573 | 512 / 18585 | 68,0 | 144 / 635 |
+| AMI | E | 151/153, 98,7 [97,7–100,0] | 7,66 [0,00–13,78] | -336 / 361 | -108 / 558 | 45,8 | 0 / 374 |
+| FLEURS sạch | A | 72/72, 100,0 [100,0–100,0] | 0,00 [0,00–0,00] | 1180 / 2101 | -617 / -68 | 100,0 | 1180 / 2101 |
+| FLEURS sạch | B | 72/72, 100,0 [100,0–100,0] | 0,00 [0,00–0,00] | 1137 / 2101 | -430 / 383 | 98,6 | 1137 / 2101 |
+| FLEURS sạch | E | 72/72, 100,0 [100,0–100,0] | 0,00 [0,00–0,00] | 24 / 46 | 44 / 58 | 100,0 | 24 / 46 |
+| FLEURS +20 dB | A | 72/72, 100,0 [100,0–100,0] | 0,00 [0,00–0,00] | 1176 / 2118 | -617 / 94 | 100,0 | 1176 / 2118 |
+| FLEURS +20 dB | B | 72/72, 100,0 [100,0–100,0] | 0,00 [0,00–0,00] | 1164 / 2118 | -430 / 510 | 95,8 | 1164 / 2118 |
+| FLEURS +20 dB | E | 72/72, 100,0 [100,0–100,0] | 1,16 [0,60–1,92] | -968 / 32 | 177 / 22918 | 16,7 | 0 / 32 |
+| FLEURS +10 dB | A | 72/72, 100,0 [100,0–100,0] | 0,00 [0,00–0,00] | 1180 / 2136 | -609 / -52 | 100,0 | 1180 / 2136 |
+| FLEURS +10 dB | B | 72/72, 100,0 [100,0–100,0] | 0,06 [0,00–0,19] | 1121 / 2118 | -325 / 538 | 93,1 | 1121 / 2118 |
+| FLEURS +10 dB | E | 72/72, 100,0 [100,0–100,0] | 0,49 [0,23–0,79] | -968 / 27 | 329 / 22852 | 13,9 | 0 / 27 |
+| FLEURS +5 dB | A | 72/72, 100,0 [100,0–100,0] | 0,00 [0,00–0,00] | 1176 / 2136 | -566 / 249 | 98,6 | 1176 / 2136 |
+| FLEURS +5 dB | B | 72/72, 100,0 [100,0–100,0] | 0,06 [0,00–0,19] | 1062 / 2136 | -250 / 1161 | 88,9 | 1062 / 2136 |
+| FLEURS +5 dB | E | 72/72, 100,0 [100,0–100,0] | 0,49 [0,23–0,79] | -968 / 39 | 427 / 22425 | 13,9 | 0 / 39 |
+| FLEURS 0 dB | A | 72/72, 100,0 [100,0–100,0] | 0,00 [0,00–0,00] | 1218 / 2230 | -521 / 357 | 98,6 | 1218 / 2230 |
+| FLEURS 0 dB | B | 72/72, 100,0 [100,0–100,0] | 0,12 [0,00–0,31] | 927 / 2222 | -172 / 1548 | 81,9 | 927 / 2222 |
+| FLEURS 0 dB | E | 72/72, 100,0 [100,0–100,0] | 0,49 [0,23–0,79] | -968 / 215 | 555 / 18506 | 13,9 | 0 / 215 |
+
+ViYT-Diar A/B phát hiện 464/464 vùng nhưng nhiều vùng nằm trong một dự đoán dài. Độ lệch đầu trung vị −2,16/−8,96 s và lệch cuối p95 28,13/44,25 s mô tả hiện tượng nối nhiều vùng, không phải độ trễ bắt đầu khi model đang im lặng. Phần đầu cắt p95 159/121 ms (CI A 121–183 ms, B 91–158 ms) trên nhãn công bố. Hai cấu hình có tỷ lệ vùng mất đầu lần lượt 28,7%/12,7%, với CI 22,7–36,4%/9,0–18,5%. FLEURS sạch cho p95 mất đầu 2.101 ms ở cả A/B trên mốc RMS, chưa thể xác nhận mức mất âm thực. Đếm báo giả độc lập thấp không loại trừ việc giữ speech qua nhiều khoảng non-speech.
+
+## Chẩn đoán chênh lệch FAR ViYT-Diar và FLEURS sạch
+
+### Độ dài khoảng non-speech, khoảng cách tới biên và xác suất
+
+Mỗi frame non-speech thuộc khoảng giữa hai vùng đã hợp nhất (hoặc phần đầu/cuối file). Độ dài khoảng dùng mốc nhãn liên tục; khoảng cách từ trung điểm frame đến biên speech gần nhất, không tính đầu/cuối file là biên speech. Dùng ba nhóm độ dài `<320 ms`, `320 ms–1 s` và `>1 s`. Dùng năm nhóm khoảng cách `<96 ms`, `96–<250 ms`, `250–<500 ms`, `500–<1000 ms`, `≥1 s`. Cột FP/NS là số frame sai / số frame non-speech trong nhóm. Các cột p<end, end≤p<start, p≥start là phân hoạch của FP. Cột giảm giữ đếm FP biến mất trong phép chẩn đoán chạy lại hysteresis với cùng xác suất, hai ngưỡng và min speech, dùng min silence 1 frame (32 ms). Cột này có thể khác số p<end do thời gian tái xác nhận speech. Đây là phân rã cơ chế, không dùng cấu hình 32 ms làm ứng viên triển khai.
+
+| Bộ | Cấu hình | Độ dài khoảng | FP/NS | p<end | end≤p<start | p≥start | FP biến mất khi giảm giữ |
+|---|---|---|---:|---:|---:|---:|---:|
+| ViYT-Diar | A | <320 ms | 1374/1433 | 644 | 89 | 641 | 711 |
+| ViYT-Diar | A | 320 ms–1 s | 2093/2889 | 1359 | 145 | 589 | 1434 |
+| ViYT-Diar | A | >1 s | 1791/4008 | 424 | 56 | 1311 | 488 |
+| ViYT-Diar | B | <320 ms | 1383/1433 | 436 | 122 | 825 | 510 |
+| ViYT-Diar | B | 320 ms–1 s | 2625/2889 | 1509 | 216 | 900 | 1657 |
+| ViYT-Diar | B | >1 s | 2388/4008 | 666 | 179 | 1543 | 809 |
+| FLEURS sạch | A | <320 ms | 0/71 | 0 | 0 | 0 | 0 |
+| FLEURS sạch | A | 320 ms–1 s | 7/1192 | 7 | 0 | 0 | 7 |
+| FLEURS sạch | A | >1 s | 18/1601 | 18 | 0 | 0 | 18 |
+| FLEURS sạch | B | <320 ms | 1/71 | 1 | 0 | 0 | 1 |
+| FLEURS sạch | B | 320 ms–1 s | 12/1192 | 12 | 0 | 0 | 12 |
+| FLEURS sạch | B | >1 s | 56/1601 | 54 | 0 | 2 | 54 |
+
+| Bộ | Cấu hình | Khoảng cách tới biên | FP/NS | p<end | end≤p<start | p≥start | FP biến mất khi giảm giữ |
+|---|---|---|---:|---:|---:|---:|---:|
+| ViYT-Diar | A | <96 ms | 2013/2388 | 850 | 157 | 1006 | 954 |
+| ViYT-Diar | A | 96–<250 ms | 1484/1875 | 1156 | 81 | 247 | 1197 |
+| ViYT-Diar | A | 250–<500 ms | 399/852 | 277 | 20 | 102 | 294 |
+| ViYT-Diar | A | 500–<1000 ms | 85/551 | 36 | 11 | 38 | 46 |
+| ViYT-Diar | A | ≥1 s | 1277/2664 | 108 | 21 | 1148 | 142 |
+| ViYT-Diar | B | <96 ms | 2239/2388 | 737 | 179 | 1323 | 857 |
+| ViYT-Diar | B | 96–<250 ms | 1713/1875 | 1105 | 161 | 447 | 1202 |
+| ViYT-Diar | B | 250–<500 ms | 699/852 | 455 | 63 | 181 | 506 |
+| ViYT-Diar | B | 500–<1000 ms | 219/551 | 95 | 34 | 90 | 117 |
+| ViYT-Diar | B | ≥1 s | 1526/2664 | 219 | 80 | 1227 | 294 |
+| FLEURS sạch | A | <96 ms | 9/431 | 9 | 0 | 0 | 9 |
+| FLEURS sạch | A | 96–<250 ms | 13/602 | 13 | 0 | 0 | 13 |
+| FLEURS sạch | A | 250–<500 ms | 3/775 | 3 | 0 | 0 | 3 |
+| FLEURS sạch | A | 500–<1000 ms | 0/892 | 0 | 0 | 0 | 0 |
+| FLEURS sạch | A | ≥1 s | 0/164 | 0 | 0 | 0 | 0 |
+| FLEURS sạch | B | <96 ms | 23/431 | 21 | 0 | 2 | 21 |
+| FLEURS sạch | B | 96–<250 ms | 24/602 | 24 | 0 | 0 | 24 |
+| FLEURS sạch | B | 250–<500 ms | 22/775 | 22 | 0 | 0 | 22 |
+| FLEURS sạch | B | 500–<1000 ms | 0/892 | 0 | 0 | 0 | 0 |
+| FLEURS sạch | B | ≥1 s | 0/164 | 0 | 0 | 0 | 0 |
+
+- A trên ViYT-Diar có 5.258 FP, trong đó 2.427 (46,16%) có p<end, 290 (5,52%) giữa hai ngưỡng và 2.541 (48,33%) đạt ngưỡng bắt đầu. B có 6.396 FP, tương ứng 2.611 (40,82%), 517 (8,08%) và 3.268 (51,09%). Giảm thời gian giữ trong phép chẩn đoán loại 2.633/2.976 FP, tức 50,08%/46,53%, vẫn còn FAR 31,51%/41,06% trên 4,443 phút non-speech. Trong các FP cách biên ít nhất 1 s, 1.148/1.277 (A) và 1.227/1.526 (B) có p đạt ngưỡng bắt đầu. Thời gian giữ chỉ giải thích một phần kết quả.
+- FLEURS sạch A có 25 FP (tất cả dưới ngưỡng end), B có 69 FP (67 dưới end, 2 đạt start), không có FP cách biên ≥1 s. Khi giảm giữ, FAR còn 0,00%/0,07% trên 1,527 phút non-speech. Nhóm FP này gần như hoàn toàn có thể giải thích bằng hysteresis.
+- JSON lưu thêm bảng chéo 3 × 5 theo cả độ dài khoảng và khoảng cách, từng hàng là `[gap_index, distance_index, NS, FP, low, middle, high, removed]` (chỉ số nhóm bắt đầu từ 0).
+
+### Năng lượng trong non-speech
+
+RMS trên các mẫu thực mỗi frame, dBFS, p10/trung vị/p90. Frame dưới −60 dBFS là chỉ dấu mức rất nhỏ theo scale số PCM. Mức năng lượng không phân loại được speech, nhạc, tiếng động hoặc nhiễu.
+
+| Bộ | Nhóm frame | Số frame | p10 / trung vị / p90 (dBFS) | < −60 dBFS (%) |
+|---|---|---:|---:|---:|
+| ViYT-Diar | Speech | 30731 | -39,0 / -26,1 / -16,3 | 0,3 |
+| ViYT-Diar | Non-speech | 8330 | -59,0 / -37,4 / -19,7 | 8,8 |
+| ViYT-Diar | A fp | 5258 | -57,5 / -37,1 / -17,6 | 7,0 |
+| ViYT-Diar | A tn | 3072 | -61,4 / -37,7 / -25,2 | 11,8 |
+| ViYT-Diar | B fp | 6396 | -58,2 / -37,2 / -18,5 | 7,9 |
+| ViYT-Diar | B tn | 1934 | -61,6 / -37,7 / -25,0 | 11,8 |
+| FLEURS sạch | Speech | 27928 | -45,3 / -29,6 / -19,9 | 0,0 |
+| FLEURS sạch | Non-speech | 2864 | -120,0 / -120,0 / -120,0 | 98,6 |
+| FLEURS sạch | A fp | 25 | -120,0 / -120,0 / -120,0 | 100,0 |
+| FLEURS sạch | A tn | 2839 | -120,0 / -120,0 / -120,0 | 98,6 |
+| FLEURS sạch | B fp | 69 | -120,0 / -120,0 / -120,0 | 95,7 |
+| FLEURS sạch | B tn | 2795 | -120,0 / -120,0 / -120,0 | 98,7 |
+
+ViYT-Diar có trung vị non-speech −37,4 dBFS và chỉ 8,8% frame dưới −60 dBFS, trong khi FLEURS sạch có trung vị −120 dBFS (sàn số) và 98,6% frame dưới −60 dBFS. Chênh lệch năng lượng phù hợp với khác biệt giữa âm thanh tự nhiên ngoài vùng nhãn và khoảng lặng tổng hợp. Chưa có người nghe kiểm nội dung nên chưa thể quy FP ViYT-Diar thành tiếng nói bị bỏ nhãn, nhạc, tiếng động hay lỗi model cụ thể.
+
+### Kiểm tra lỗi đọc, lấy mẫu và đồng bộ thời gian
+
+- Kiểm SHA-256/kích thước theo manifest của từng WAV/nhãn, kiểm rate mono 16 kHz, đúng số mẫu và mốc nằm trong audio. Model SHA-256 `f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31`; ONNX Runtime 1.32.0 CPU một luồng, NumPy 1.26.4. Reset state/context mỗi file, PCM16 chia 32768, float32 giữ scale gốc, đệm zero frame cuối. Không có mẫu vượt miền [-1,1] trong 42 file ở lần kiểm trước. Với 20 ViYT-Diar, đối chiếu toàn bộ mẫu PCM bằng thư viện `wave` hoặc đọc chunk RIFF float32 độc lập; khớp tuyệt đối với bộ đọc hiện tại.
+- Đọc nhãn ViYT-Diar theo các cặp start/end trong JSON với kiểm chiều dài mảng speaker. So khớp từng frame nhãn với cách tính trực tiếp OR của mọi khoảng gốc trên trung điểm. Khớp toàn bộ 39.061 frame, cho thấy không mất khoảng, không tự nối qua pause khi hợp nhãn. Hai nhãn VoxConverse vượt EOF 24/92 ms được cắt ở EOF theo quy tắc đã công bố; Indic bỏ thẻ tiếng động đứng riêng; AMI dùng mốc transcriber. Không phát hiện lỗi ở bộ đọc, scale, lấy mẫu hoặc phép hợp có thể giải thích chênh lệch trên ViYT-Diar.
+- Phép kiểm nhạy dịch toàn bộ nhãn từng file ±0,25/0,5/1/2 s (cắt ở biên file), giữ nguyên dự đoán. Chỉ để kiểm khả năng lệch đồng hồ chung, không đổi nhãn hay chọn cấu hình. Bảng FAR (%) của ViYT-Diar có mẫu số phút frame tương ứng với nhãn dịch.
+
+| Dịch nhãn (s) | NS (phút frame) | FAR A (%) | FAR B (%) | F1 A/B (%) |
+|---:|---:|---:|---:|---:|
+| -2 | 4,940 | 80,45 | 86,65 | 85,90 / 86,65 |
+| -1 | 4,666 | 78,25 | 84,52 | 87,07 / 87,87 |
+| -0.5 | 4,534 | 75,68 | 82,47 | 88,00 / 88,68 |
+| -0.25 | 4,473 | 72,30 | 80,61 | 88,96 / 89,27 |
+| 0 | 4,443 | 63,12 | 76,78 | 91,32 / 90,28 |
+| 0.25 | 4,468 | 57,96 | 74,72 | 92,60 / 90,74 |
+| 0.5 | 4,514 | 66,08 | 75,14 | 90,49 / 90,56 |
+| 1 | 4,628 | 75,56 | 80,90 | 87,86 / 88,89 |
+| 2 | 4,878 | 78,98 | 83,96 | 86,45 / 87,54 |
+
+Dịch +250 ms làm FAR A giảm còn 57,96%, B còn 74,72%, phù hợp việc quyết định có độ trễ và giữ speech sau biên. Không phép dịch nào đã thử đưa FAR xuống gần FLEURS sạch. Kết quả loại trừ giải thích đơn giản bằng lệch đồng hồ chung trong các phép thử này. Độ khớp ngữ nghĩa/từng biên và lệch khác nhau giữa từng bản ghi vẫn cần người nghe xác minh cùng audio nguồn.
+
+Đối chiếu collar của lượt trước, chỉ loại frame cách biên hợp speech ≤250 ms (ngoại trừ đầu/cuối file), giữ nguyên cấu hình. FAR vẫn cao ở ViYT-Diar. Các mẫu số sau collar giảm mạnh nên chỉ số chính lấy ở collar 0.
+
+| Bộ | NS không collar (phút frame) | FAR A/B (%) | NS sau collar (phút frame) | FAR A/B (%) | F1 A/B sau collar (%) | Miss A/B sau collar (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| ViYT-Diar | 4,443 | 63,12 / 76,78 | 2,169 | 43,30 / 60,09 | 96,39 / 95,13 | 0,1131 / 0,0042 |
+| Indic | 2,175 | 25,18 / 42,94 | 1,296 | 8,48 / 27,16 | 98,35 / 98,93 | 2,9164 / 1,0322 |
+| VoxConverse | 5,045 | 38,01 / 63,73 | 3,315 | 25,51 / 53,70 | 97,62 / 96,67 | 1,7599 / 0,4867 |
+| AMI | 7,195 | 8,78 / 16,70 | 6,126 | 3,47 / 10,41 | 95,08 / 96,60 | 8,5434 / 3,9893 |
+
+### Các đoạn báo nhầm cần nghe trước
+
+Các khoảng dưới đây là chuỗi frame FP liên tiếp theo nhãn trung điểm và trạng thái cuối frame, thời gian từ đầu frame đầu tiên đến cuối frame cuối (không phải timestamp callback). Tập đầy đủ 20 khoảng dài nhất mỗi cấu hình và mỗi bộ sạch/ViYT-Diar nằm trong `data/human_vad/standard_results.json`. Không gán nội dung âm thanh cho các đoạn khi chưa nghe.
+
+| Cấu hình | WAV trong `data/human_vad/viyt/` | Đầu (giây) | Dài (giây) |
 |---|---|---:|---:|
-| ViYT-Diar | A | 91,32 / 1,60 / 63,12 | 96,39 / 0,11 / 43,30 |
-| ViYT-Diar | B | 90,28 / 0,60 / 76,78 | 95,13 / 0,0042 / 60,09 |
-| Indic DiarBench | A | 97,51 / 3,27 / 25,18 | 98,35 / 2,92 / 8,48 |
-| Indic DiarBench | B | 97,94 / 1,29 / 42,94 | 98,93 / 1,03 / 27,16 |
-| VoxConverse | A | 95,74 / 2,36 / 38,01 | 97,62 / 1,76 / 25,51 |
-| VoxConverse | B | 94,57 / 0,80 / 63,73 | 96,67 / 0,49 / 53,70 |
-| AMI | A | 93,27 / 10,34 / 8,78 | 95,08 / 8,54 / 3,47 |
-| AMI | B | 94,82 / 5,39 / 16,70 | 96,60 / 3,99 / 10,41 |
+| A | `vi_050.wav` | 22,560 | 14,624 |
+| A | `vi_050.wav` | 7,872 | 8,192 |
+| A | `vi_050.wav` | 0,480 | 7,072 |
+| A | `vi_050.wav` | 16,416 | 5,888 |
+| A | `vi_050.wav` | 39,072 | 4,064 |
+| B | `vi_050.wav` | 0,480 | 42,656 |
+| B | `vi_070.wav` | 1,792 | 2,368 |
+| B | `vi_070.wav` | 5,824 | 2,048 |
+| B | `vi_005.wav` | 49,280 | 1,888 |
+| B | `vi_035.wav` | 26,848 | 1,760 |
 
-Trên ViYT-Diar, B giảm Miss từ 1,60% xuống 0,60% nhưng FAR tăng từ 63,12% lên 76,78%, F1 giảm từ 91,32% xuống 90,28%. Sau khi loại frame gần biên, FAR còn 43,30% / 60,09% cho A/B. Indic và AMI có F1 tăng với B, trong khi VoxConverse giảm. Cả bốn bộ đều có FAR cao hơn với B khi so cùng collar. Chưa đủ cơ sở đổi mặc định.
+`vi_050.wav` có nhãn speech đầu tiên ở 43,122 s. Cấu hình B có dãy frame FP liên tục từ 0,480 s đến 43,136 s, kéo dài sát mốc nhãn đầu. File này chiếm 26,61% FP của A và 23,31% FP của B. Kiểm tra độ nhạy bỏ riêng file này (không loại khỏi kết quả chính) cho FAR A/B 56,72%/72,09% trên 3,629 phút frame non-speech còn lại. Chênh lệch FAR không tập trung hoàn toàn vào một file. Mở file này và danh sách trên bằng [công cụ sửa nhãn offline](../reference/label_editor.html) để nghe xác minh từng khoảng. Xem [hướng dẫn](data.md#công-cụ-kiểm-tra-và-sửa-nhãn-offline).
 
-ViYT-Diar chọn audio video công khai có tiếng nói rõ, gộp khoảng lặng ngắn hơn 250 ms, thiếu thông tin điện thoại, vùng giọng và môi trường thu. Quyền từng video gốc chưa được xác minh. Indic gồm 12 đoạn near-field từ 7 nguồn ghi, bao phủ 4/22 ngôn ngữ. VoxConverse cũng gộp pause ngắn, AMI dùng mix headset và nhãn utterance có đệm lặng. Các bộ đều tập trung giọng nói, ít audio chỉ có nền. Chưa có tập hội thoại tiếng Việt thu bằng điện thoại được người gán nhãn đủ ba vùng giọng và các điều kiện thực tế. Chưa đo trên thiết bị.
+## Kiểm tra chéo resampler hiện tại của app
 
-WAV mono 16 kHz, PCM16 chia 32768 hoặc float32 nguyên gốc (kẹp [-1, 1] nếu cần, thực tế 0 mẫu bị kẹp); frame 512, reset state/context mỗi file, đệm 0 tại EOF. Gán nhãn theo trung điểm phần audio thực, dự đoán là trạng thái cuối frame. Hai nhãn VoxConverse vượt cuối WAV (bvqnu 24 ms, gukoa 92 ms) được cắt ở cuối audio, giới hạn chấp nhận tối đa 100 ms cho RTTM bộ này. Indic lọc thẻ tiếng động đứng riêng theo [docs/data.md](data.md). Dùng nhãn thời gian công bố, không quét ngưỡng.
+Mô phỏng `PcmFrameAssembler.kt`/`PolyphaseFir` trên toàn bộ 20 WAV ViYT-Diar và 24 WAV FLEURS sạch. Tạo PCM16 44,1/48 kHz từ dữ liệu gốc 16 kHz bằng nội suy tuyến tính, rồi hạ mẫu dùng đúng FIR Blackman cutoff 7 kHz, 160 pha ở 44,1 kHz, một pha tại 48 kHz, độ trễ nhóm 67/72 mẫu nguồn (1,519/1,500 ms), lịch sử zero, giữ pha, hoàn thành chu kỳ EOF và đệm frame cuối theo spec. Không bù trễ nhóm trong phép chấm. Kiểm thử với cách viết streaming độc lập mô phỏng bộ đếm Kotlin, mẫu ngẫu nhiên có EOF lẻ sai khác ≤1e-7 (bao gồm trường hợp phải đọc mẫu zero ngoài EOF), kiểm passband 1 kHz và alias 12 kHz→4 kHz theo tiêu chí test Kotlin. Chạy ONNX gốc trên đầu ra NumPy. Tín hiệu tăng tần số tổng hợp không có nội dung tự nhiên trên 8 kHz và không phản ánh mic thật. Chưa chạy JVM/Android.
+
+| Bộ | Rate đầu vào | Cấu hình | NS (phút frame) | F1 / Miss / FAR (%) | Frame đổi trạng thái | MAE xác suất |
+|---|---|---|---:|---:|---:|---:|
+| ViYT-Diar | 16000 | A | 4,443 | 91,32 / 1,60 / 63,12 | 0 | 0,00000 |
+| ViYT-Diar | 16000 | B | 4,443 | 90,28 / 0,60 / 76,78 | 0 | 0,00000 |
+| ViYT-Diar | 44100 | A | 4,443 | 91,23 / 1,76 / 63,16 | 147 | 0,01144 |
+| ViYT-Diar | 44100 | B | 4,443 | 90,22 / 0,63 / 77,12 | 254 | 0,01144 |
+| ViYT-Diar | 48000 | A | 4,443 | 91,25 / 1,75 / 63,07 | 147 | 0,01126 |
+| ViYT-Diar | 48000 | B | 4,443 | 90,24 / 0,64 / 76,89 | 245 | 0,01126 |
+| FLEURS sạch | 16000 | A | 1,527 | 84,24 / 27,16 / 0,87 | 0 | 0,00000 |
+| FLEURS sạch | 16000 | B | 1,527 | 88,57 / 20,32 / 2,41 | 0 | 0,00000 |
+| FLEURS sạch | 44100 | A | 1,527 | 84,29 / 27,09 / 0,84 | 116 | 0,00690 |
+| FLEURS sạch | 44100 | B | 1,527 | 88,51 / 20,41 / 2,41 | 121 | 0,00690 |
+| FLEURS sạch | 48000 | A | 1,527 | 84,29 / 27,10 / 0,84 | 113 | 0,00678 |
+| FLEURS sạch | 48000 | B | 1,527 | 88,51 / 20,42 / 2,41 | 120 | 0,00678 |
+
+Trên ViYT-Diar, chênh lệch FAR do replay 44,1/48 kHz so với native 16 kHz nằm trong −0,05 đến +0,34 điểm phần trăm ở A/B. FLEURS sạch chênh lệch không quá 0,04 điểm. Tỷ lệ phát hiện đoạn giữ nguyên (ViYT 464/464, FLEURS 72/72). Bảng replay dùng điểm ước lượng mô tả, chưa tính CI cho chênh lệch ghép cặp. Các biên cuối có thể thay đổi đáng kể khi một sự kiện nối/tách vùng dài: ViYT A p95 offset 28.130 ms native và 21.131 ms ở cả hai replay; B 44.249 ms native, 47.992/47.848 ms replay. Số đo frame cho thấy resampler hiện tại trong phép mô phỏng này không giải thích chênh lệch FAR hàng chục điểm giữa hai bộ. Chưa đo mic 44,1/48 kHz thực, độ trễ vật lý, CPU, pin hoặc Android parity.
+
+### Tái lập và sửa nhãn
+
+Chạy từ root repo với `data/.venv` có sẵn; dùng dữ liệu đã tải và kết quả đánh giá human trước đó. Không chạy lại bước tải hay chọn ngưỡng Silero.
 
 ```powershell
-data/.venv/Scripts/python.exe -B reference/fetch_human_vad.py
-data/.venv/Scripts/python.exe -B reference/evaluate_human_vad.py
-data/.venv/Scripts/python.exe -B -m pytest reference -q --basetemp data/pytest-human-vad-all
+data/.venv/Scripts/python.exe -B reference/standard_eval.py
+data/.venv/Scripts/python.exe -B -m pytest reference -q --basetemp data/pytest-standard-eval-final3
 ```
 
-Kết quả từng file, số TP/FP/FN/TN và collar nằm trong `data/human_vad/results.json`. Script đánh giá kiểm size/SHA-256 trước inference. Đã kiểm lại 42/42 bản ghi và chạy 47 test Python thành công (10 test mới cho đọc nhãn, biên và thẻ non-speech).
+Kết quả thực **64 passed**, trong đó 17 test mới kiểm biên đoạn/EOF, mất phần đầu, FA, bootstrap, phân rã FP, định dạng nhãn, đối chiếu resampler và tone. HTML chạy kiểm tra cú pháp JavaScript và kiểm tra chức năng đọc WAV PCM16/float32, TXT/JSON, kéo biên, xuất định dạng bằng Node có sẵn. Chưa kiểm thao tác nghe trực tiếp trên trình duyệt. Đầu ra `data/human_vad/standard_results.json` chứa toàn bộ CI, số đo đoạn, lưới năng lượng dev, phân tích FP, các khoảng cần nghe và resampler; `data/human_vad/review_labels/` chứa 20 TXT ViYT-Diar chuyển từ nhãn công bố. Cả hai giữ cục bộ và đã được Git ignore.
+
+Dùng [label_editor.html](../reference/label_editor.html) cho cả 20 file dev bên dưới và ViYT-Diar. Sau khi lưu TXT sửa riêng vào `data/manual-dev/clean` hoặc `data/manual-dev/5db`, chấm hai cấu hình cố định A/B cùng số đo đoạn và CI bằng lệnh sau (thay clean bằng 5db cho nhóm nhiễu).
+
+```powershell
+data/.venv/Scripts/python.exe -B reference/standard_eval.py --manual-labels data/manual-dev/clean --audio-directory data/public/eval/dev/clean --output data/manual-dev/clean-results.json
+```
+
+Cách mở WAV và nhãn, nghe khoảng FP và chấm nhãn đã nghe lại trên ViYT-Diar ghi trong [docs/data.md](data.md#công-cụ-kiểm-tra-và-sửa-nhãn-offline). Chưa có 20 nhãn dev được người nghe sửa hoặc nhãn kiểm lại các FP ViYT-Diar. Chưa thể dùng kết quả này xác nhận mục tiêu sản phẩm hoặc đổi mặc định. Các phép đo lịch sử dưới đây giữ lại để truy vết, sử dụng các định nghĩa cũ khi ghi rõ.
 
 ## Đánh giá Silero VAD trên tiếng Việt
 
