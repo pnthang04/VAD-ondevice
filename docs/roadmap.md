@@ -1,5 +1,16 @@
 # Roadmap sản phẩm VAD on-device
 
+## Kế hoạch bốn đợt
+
+Các điều kiện dưới đây là tiêu chí nghiệm thu dự kiến. Đợt 1 phát hành bản thử nghiệm để lấy phản hồi tích hợp. Chất lượng phát hiện lượt nói và mức báo nhầm được nghiệm thu ở đợt 2–3 trước khi mở rộng phân phối ở đợt 4.
+
+| Đợt | Phạm vi | Tiêu chí đạt |
+|---|---|---|
+| 1. Nền sản phẩm | Làm chắc SDK và app Android, làm bản web chạy VAD ngay trong trình duyệt, thiết lập CD và phát hành bản thử nghiệm có phiên bản. | CI xanh trên API 24/29/35, kiểm thử bản R8 và tích hợp AAR vào host sạch đạt. APK cài được và qua smoke thu/dừng mic, từ chối quyền và chạy offline trên ít nhất một máy thật. Bản web chạy một WAV mẫu với kết quả khớp vector theo dung sai của spec. CD tạo APK/AAR và triển khai bản web từ tag sau khi các cổng kiểm thử đạt. Bản phát hành có hướng dẫn cài và giới hạn đã biết. |
+| 2. Phát hiện hết lượt nói tiếng Việt | Định nghĩa mốc người dùng nhường lượt, thu mẫu điện thoại và gán nhãn khi có ngập ngừng, khoảng nghỉ nội lượt hoặc ngắt lời. | Có hướng dẫn gán nhãn và tập giữ riêng theo người nói. Đo từ mốc hết lượt đến callback trên máy thật, báo cáo p50/p95, tỷ lệ kết thúc sớm, tỷ lệ bỏ sót và số mẫu theo tình huống. Khóa tiêu chí trước khi chấm, dùng p95 ≤ 800 ms ở mục 2 làm mục tiêu đề xuất cho các lượt ghép đúng, đồng thời áp dụng ngưỡng kết thúc sớm và bỏ sót đã chốt trên dev. Công bố baseline và kết quả của cấu hình chọn. |
+| 3. Giảm báo nhầm | Phân tích các đoạn false positive trên dev và chọn cấu hình xử lý. Giữ tập nghiệm thu riêng theo người nói và nguồn thu. | Công bố FAR, Miss, F1, báo giả/phút và độ trễ hết lượt trước/sau trên cùng tập chưa dùng để chỉnh. Báo số phút non-speech, số mẫu từng nhóm và độ bất định. FAR giảm so với baseline và đạt mục tiêu ≤ 15% trên tập điện thoại ở mục 2, đồng thời giữ Miss và độ trễ trong ngưỡng nghiệm thu đã khóa. |
+| 4. Phân phối | Đưa SDK Android lên JitPack, gói web lên npm, so sánh với VAD khác, tạo trang model Hugging Face và viết bài kỹ thuật. | Hai dự án mẫu sạch cài được bản ghim phiên bản từ JitPack và npm. Có phép so sánh với ít nhất một VAD khác trên cùng tập test, quy tắc chấm và môi trường đo, ghi cấu hình từng hệ thống. Trang model ghi nguồn upstream, phiên bản, giấy phép, cách dùng và giới hạn. Bài viết công bố phương pháp, kết quả và cách tái lập. |
+
 ## 1. Định hướng
 
 - **Giả định sản phẩm:** SDK VAD cho lập trình viên tích hợp vào ứng dụng ghi chú giọng nói, điều khiển bằng giọng nói hoặc hội thoại. App mẫu Android giúp thử trực tiếp và chẩn đoán chất lượng. SDK phát hiện mọi giọng nói nghe được, kể cả giọng nền. Phạm vi đầu tiên là tiếng Việt, chạy foreground, offline hoàn toàn.
