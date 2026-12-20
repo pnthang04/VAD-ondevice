@@ -1,0 +1,191 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+    branches: [thang/dev/cd]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    # The Android workflow runs three emulator jobs sequentially (60 min each).
+    timeout-minutes: 210
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      commit: ${{ steps.android.outputs.commit }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Validate Gradle versions and extract changelog notes
+        id: version
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          def gradle_version(path, property_name):
+              matches = re.findall(rf'^\s*{property_name}\s*=\s*"([^"]+)"\s*$',
+                                   Path(path).read_text(encoding='utf-8'), re.MULTILINE)
+              if len(matches) != 1:
+                  raise SystemExit(f'Expected one literal {property_name} in {path}')
+              return matches[0]
+
+          version = gradle_version('android/vad/build.gradle.kts', 'version')
+          app_version = gradle_version('android/sample/build.gradle.kts', 'versionName')
+          match = re.fullmatch(
+              r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+              r'(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?'
+              r'(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?', version)
+          if not match or version != app_version:
+              raise SystemExit(f'Invalid or mismatched Gradle versions: {version}, {app_version}')
+          prerelease = match.group(4)
+          if prerelease and any(part.isdigit() and len(part) > 1 and part.startswith('0')
+                                for part in prerelease.split('.')):
+              raise SystemExit(f'Invalid SemVer prerelease: {prerelease}')
+          if os.environ['GITHUB_REF_TYPE'] == 'tag' and os.environ['GITHUB_REF_NAME'] != f'v{version}':
+              raise SystemExit(f'Tag must be v{version}')
+
+          changelog = Path('CHANGELOG.md').read_text(encoding='utf-8')
+          headings = list(re.finditer(r'^## .+$', changelog, re.MULTILINE))
+          entries = [index for index, heading in enumerate(headings)
+                     if heading.group() == f'## [{version}]']
+          if len(entries) != 1:
+              raise SystemExit(f'Expected exactly one changelog heading ## [{version}]')
+          index = entries[0]
+          end = headings[index + 1].start() if index + 1 < len(headings) else len(changelog)
+          notes = changelog[headings[index].end():end].strip()
+          if not notes:
+              raise SystemExit(f'Empty release notes for {version}')
+          Path('release').mkdir()
+          Path('release/notes.md').write_text(notes + '\n', encoding='utf-8')
+          with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
+              print(f'version={version}', file=output)
+              print(f'prerelease={str(bool(prerelease)).lower()}', file=output)
+          PY
+
+      # android.yml also runs on every push. Reuse its complete test/build gates
+      # and exact tested artifacts instead of rebuilding different binaries.
+      - name: Wait for Android and reference tests and builds
+        id: android
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          commit=$(git rev-parse HEAD)
+          endpoint="repos/$GITHUB_REPOSITORY/actions/workflows/android.yml/runs"
+          # Allow either workflow to be created first, without accepting stale runs.
+          created=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          cutoff=$(date -u -d "$created - 5 minutes" +%Y-%m-%dT%H:%M:%SZ)
+          run_id=''
+          for attempt in {1..40}; do
+            run_id=$(gh api --method GET "$endpoint" -f event=push -f head_sha="$commit" -f per_page=100 |
+              jq -r --arg ref "$GITHUB_REF_NAME" --arg repo "$GITHUB_REPOSITORY" --arg cutoff "$cutoff" \
+                '[.workflow_runs[] | select(.head_branch == $ref and .head_repository.full_name == $repo and .created_at >= $cutoff)] | max_by(.created_at) | .id // empty')
+            if [[ -n "$run_id" ]]; then break; fi
+            sleep 15
+          done
+          if [[ -z "$run_id" ]]; then
+            echo '::error::No Android CI push run found for this ref and commit'
+            exit 1
+          fi
+          echo "Waiting for $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
+          while true; do
+            run=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id")
+            if [[ $(jq -r '.status' <<< "$run") == completed ]]; then
+              conclusion=$(jq -r '.conclusion' <<< "$run")
+              if [[ "$conclusion" != success ]]; then
+                echo "::error::Android CI did not succeed: $conclusion"
+                exit 1
+              fi
+              break
+            fi
+            sleep 30
+          done
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "Android CI: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.android.outputs.run_id }}
+          name: vad-maven
+          path: incoming/maven
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.android.outputs.run_id }}
+          name: vad-sample-debug
+          path: incoming/sample
+      - name: Stage versioned binaries and generate checksums
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          ANDROID_RUN_ID: ${{ steps.android.outputs.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir release/files
+          source="incoming/maven/io/github/pnthang04/vad/vad/$VERSION"
+          cp "$source/vad-$VERSION.aar" "$source/vad-$VERSION.pom" "$source/vad-$VERSION.module" release/files/
+          cp incoming/sample/sample-debug.apk "release/files/vad-sample-$VERSION-debug.apk"
+          cp LICENSE release/files/LICENSE
+          cd release/files
+          sha256sum "vad-$VERSION.aar" "vad-$VERSION.pom" "vad-$VERSION.module" "vad-sample-$VERSION-debug.apk" LICENSE > SHA256SUMS
+          sha256sum --check SHA256SUMS
+          cd ..
+          printf '\n[CI Android và reference](%s/%s/actions/runs/%s) · Commit `%s`\n' \
+            "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$ANDROID_RUN_ID" "$(git rev-parse HEAD)" >> notes.md
+          cat notes.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload release bundle for review or publication
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-${{ steps.version.outputs.version }}
+          path: release/
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    needs: prepare
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-${{ needs.prepare.outputs.version }}
+          path: release
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          EXPECTED_COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: |
+          set -euo pipefail
+          (cd release/files && sha256sum --check SHA256SUMS)
+          object=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$GITHUB_REF_NAME" --jq .object)
+          while [[ $(jq -r '.type' <<< "$object") == tag ]]; do
+            sha=$(jq -r '.sha' <<< "$object")
+            object=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq .object)
+          done
+          if [[ $(jq -r '.type' <<< "$object") != commit || $(jq -r '.sha' <<< "$object") != "$EXPECTED_COMMIT" ]]; then
+            echo '::error::Tag no longer points to the tested commit'
+            exit 1
+          fi
+          flags=()
+          if [[ "$PRERELEASE" == true ]]; then flags+=(--prerelease); fi
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "$GITHUB_REF_NAME" --notes-file release/notes.md \
+            "${flags[@]}" release/files/*

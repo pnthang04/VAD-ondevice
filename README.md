@@ -19,7 +19,7 @@ Demo phát lại audio FLEURS tiếng Việt trên emulator. [Video không tiế
 
 ## Bắt đầu nhanh
 
-**Thử APK.** Trong workflow **Android and reference tests**, mở lượt chạy có artifact `vad-sample-debug`, giải nén và cài `sample-debug.apk`. Mở app, cấp quyền mic rồi bấm **Bắt đầu**. [GitHub Actions](https://github.com/pnthang04/VAD-ondevice/actions/workflows/android.yml)
+**Thử APK.** Xem [GitHub Releases](https://github.com/pnthang04/VAD-ondevice/releases) để tải bản alpha khi phát hành. Trong workflow **Android and reference tests**, cũng có thể mở lượt chạy có artifact `vad-sample-debug`, giải nén và cài `sample-debug.apk`. APK alpha là bản debug để thử nghiệm. Mở app, cấp quyền mic rồi bấm **Bắt đầu**. [GitHub Actions](https://github.com/pnthang04/VAD-ondevice/actions/workflows/android.yml)
 
 **Build từ mã nguồn.** Clone repo rồi chạy lệnh dưới đây trong môi trường đã có JDK 17, Gradle 8.9, Android SDK platform 35 và Build Tools 34.0.0. [Hướng dẫn Android](android/README.md)
 
@@ -84,6 +84,8 @@ Kết quả dưới đây lấy từ lượt đánh giá chuẩn 20/12/2026 vớ
 FAR là tỷ lệ frame non-speech bị báo là speech. Trên ViYT-Diar, FAR tăng lên **76,78%** với cấu hình nhạy. Tập này chỉ có khoảng 4,44 phút non-speech và các mốc nhãn công bố chưa được nghe kiểm lại. Khoảng lặng chèn trong FLEURS tạo điều kiện đo dễ hơn. [Số liệu đầy đủ và khoảng tin cậy](docs/evaluation.md)
 
 Trên PC Windows 11 x64, Ryzen 5 5600H, ONNX Runtime CPU một luồng, model 16 kHz FP32 có p95 **0,314 ms/lần suy luận**, chỉ tính `session.run`. **Chưa thử trên điện thoại thật**, nên chưa có số đo độ trễ đầu-cuối, CPU, RAM hoặc pin trên thiết bị mục tiêu. [Thiết lập benchmark](docs/evaluation.md)
+
+CI emulator API 35 đã đo APK debug universal **145,88 MiB**, APK release universal 57,38 MiB và APK release theo ABI 13,07–16,92 MiB (ARM64 14,29 MiB). Bản alpha dự kiến cung cấp APK debug universal. Đây là kích thước tệp APK của một lượt CI trước, kích thước cài đặt thực tế còn chờ đo. [Kết quả CI](docs/roadmap.md#rà-lại-ci-api-24-run-50596682710)
 
 ## Cấu trúc repo
 
