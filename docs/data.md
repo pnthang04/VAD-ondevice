@@ -170,3 +170,24 @@ Nếu đã có các thư viện cần thiết, có thể chạy ba script trực
 - `eval/results.json`: lưới tham số dev và kết quả đánh giá.
 
 Xem [báo cáo đánh giá](evaluation.md) để biết cách gán nhãn tổng hợp, kết quả và hạn chế.
+
+## Dữ liệu đánh giá hết lượt nói tiếng Việt (v1.2)
+
+- **Pipecat / Daily, Smart Turn Data v3.1 test**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [dataset test công khai](https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.1-test/tree/22b4ec796d222da74beac14245603fba7653ac3f), revision `22b4ec796d222da74beac14245603fba7653ac3f`. Đây là bộ test được liên kết trên model card v3.x. Bộ dữ liệu v3.2 cũng được tác giả công bố sau đó ([bộ test v3.2](https://huggingface.co/datasets/pipecat-ai/smart-turn-data-v3.2-test)). Lượt đo này cố định revision v3.1; chưa đối chiếu trùng lặp với toàn bộ train v3.2.
+- Tải qua API `https://datasets-server.huggingface.co/rows`, config `default`, split `train` (tên kỹ thuật của tập test), 60 trang × 100 dòng ở offset 0, 500, …, 29500. Chỉ tải audio FLAC của hàng `language=vie`, tối đa 1,9 MB/clip. API lọc `language` trả 503 khi khảo sát. Lấy được 191 clip, 101 complete và 90 incomplete, tổng 21.869.866 byte audio. Mỗi clip được lưu SHA-256 tại manifest theo trang, kiểm lại khi đo. API không cần đăng nhập, không chạy mã đi kèm dataset. Clip nằm trong `data/smart-turn/` đã được `.gitignore` loại khỏi Git.
+- Toàn bộ 191 clip có `synthetic=true`, nguồn `chirp3_2` (Google Chirp3 TTS). Nhãn `endpoint_bool` do bộ sinh dữ liệu cung cấp theo kịch bản câu hoàn chỉnh/dở dang. Tác giả có hoạt động nghe kiểm chứng dữ liệu TTS, nhưng schema hiện tại thiếu thông tin xác nhận từng hàng đã qua người gán nhãn. Do đó coi là nhãn tổng hợp, mức rà soát thủ công chưa xác minh. Xem [mô tả TTS và nhãn tổng hợp của tác giả](https://www.daily.co/blog/smart-turn-v2-faster-inference-and-13-new-languages-for-voice-ai/) và [hướng dẫn gán nhãn](https://github.com/pipecat-ai/smart-turn/blob/main/docs/data_generation_contribution_guide.md). Chia dev/test theo SHA-256 ID (30%/70% kỳ vọng), các UUID không trùng, không có ID giọng TTS để kiểm tra độc lập theo giọng.
+- **FLEURS `vi_vn`** (nguồn và giấy phép CC BY 4.0 đã ghi phía trên) sử dụng lại hai archive chính thức đã có tại `data/public/fleurs/`, không tải thêm. Lấy 30 câu dev và 60 câu test bằng seed cố định, theo phân hoạch người nói của FLEURS. Mỗi câu tạo 2 mẫu, toàn câu đọc (complete) và bản cắt tại vùng năng lượng thấp trong khoảng 35–65% câu (incomplete). Audio là giọng người thật đọc văn bản, nhãn EOT do quy tắc tạo mẫu tự động, không có người gán nhãn lượt hội thoại. Cặp cùng câu luôn ở cùng split và được bootstrap cùng nhóm. Dữ liệu này là phép thử chuyển miền giọng thật có kiểm soát, không phản ánh đối thoại tự nhiên.
+
+Tái lập (Python hiện có NumPy, ONNX Runtime, requests, pytest, imageio-ffmpeg với binary FFmpeg đã cài trên máy, không cần cài gói):
+
+```powershell
+python reference/fetch_smart_turn.py
+python -m pytest reference/test_smart_turn.py -q
+python reference/evaluate_smart_turn.py
+```
+
+Các manifest, audio, model ONNX và `results.json` lưu tại `data/smart-turn/` (Git bỏ qua). Script tải model từ revision cố định và kiểm SHA-256 trước khi lưu, có thể chạy riêng với `--model-only`. Giấy phép và checksum model tại [models/smart-turn/README.md](../models/smart-turn/README.md). Mẫu FLEURS được đọc trực tiếp từ archive. Tổng tải mới audio khoảng 21,87 MB, cộng model 8,68 MB vẫn thấp hơn giới hạn 2 GB. Kết quả và quy tắc mô phỏng xem [đánh giá hết lượt nói](evaluation.md#đánh-giá-hết-lượt-nói-tiếng-việt-v12).
+
+Manifest gộp 60 trang, sắp theo tên file rồi tuần tự hóa JSON với `sort_keys=True, separators=(',', ':')`, SHA-256 `4e40da4899fd294af001d02d064663753807084fbf688cf8599145542f1720b8`. Dev Pipecat gồm 30 complete/26 incomplete; test gồm 71 complete/64 incomplete. FLEURS dev 30+30, test 60+60.
+
+Nguồn khảo sát cho đợt gán nhãn hội thoại (chưa tải): [DataHive Vietnamese Conversations](https://huggingface.co/datasets/datahiveai/vietnamese-conversations-sample), CC BY 4.0, 8 cuộc gọi tự nhiên 3 giờ 27 phút, hai kênh riêng theo người nói, metadata tự động ở mức cuộc gọi (không có transcript hay timestamp EOT từng lượt). Có thể dùng để lấy mẫu nghe-gán nhãn thủ công khi chuẩn bị test thật. [turn-detection-vietnamese](https://huggingface.co/datasets/phucpx247/turn-detection-vietnamese) MIT chỉ có văn bản; [vi-Sommelier](https://huggingface.co/datasets/tuanamz/vi-sommelier-v0) yêu cầu đăng nhập; cả hai không dùng cho phép đo audio hiện tại.

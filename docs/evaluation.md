@@ -600,3 +600,87 @@ Chưa đo CPU, pin, bộ nhớ, độ trễ đầu-cuối và chất lượng VA
 
 **Tự phản biện.** Lượt đầu có timing dao động theo thứ tự chạy và đếm nhầm số frame có p ≥ 1e-3 thành số sai khác. Sếp sửa harness, xác nhận max sai khác bằng 0 ở các cấu hình cũ, tính lại count đúng, kiểm vector từng cấu hình và đo timing/RSS riêng với warmup. Chạy lại riêng 16 kHz bằng script timing đạt p50/p95 0,231/0,337 ms, cho thấy p95 dao động. Cài ONNX mới treo ở giải phụ thuộc, chuyển sang 1.17.0 và ml_dtypes 0.5.4 trong venv thành công.
 **Chưa kiểm chứng.** Đây là số đo PC, chưa đo Android ARM64/iPhone, pin, PSS, APK/AAR hoặc nhãn thủ công. Chênh lệch latency nhỏ cần A/B trên điện thoại; nhãn RMS chỉ là proxy. Tính tương thích ORT/offline theo phiên bản runtime và thiết bị đích cần kiểm tra (tham khảo [graph optimization](https://onnxruntime.ai/docs/performance/model-optimizations/graph-optimizations.html), [ORT format](https://onnxruntime.ai/docs/performance/model-optimizations/ort-format-models.html)).
+
+## Đánh giá hết lượt nói tiếng Việt (v1.2)
+
+### Model và đặc trưng
+
+- Smart Turn v3.2 (phát hành 07/01/2026), CPU ONNX INT8, 8.679.182 byte (~8,28 MiB), BSD-2-Clause. Backbone Whisper Tiny encoder, đầu phân loại tuyến tính, khoảng 8 triệu tham số. Hỗ trợ 23 ngôn ngữ, gồm tiếng Việt. [Thông báo v3.2](https://www.daily.co/blog/smart-turn-v3-2-handling-noisy-environments-and-short-responses/), [model card](https://huggingface.co/pipecat-ai/smart-turn-v3), [repo gốc](https://github.com/pipecat-ai/smart-turn).
+- Revision weights `f766f81d3cfdf7737ac64aad813d91bbfd56bf93`; SHA-256 `2bb026316b14a660486a75b1733cd3fbab8c2fd0314dc9af7be49f8cca967e4f` khớp hash công bố. File đánh giá tại `data/smart-turn/smart-turn-v3.2-cpu.onnx` (Git bỏ qua), giấy phép và hướng dẫn tải tại `models/smart-turn/`. Graph ONNX có QuantizeLinear/DequantizeLinear, đầu vào `input_features` float32 `[batch,80,800]`, output `logits` float32 `[batch,1]` đã qua Sigmoid (xác suất hết lượt). [Tệp model và checksum](https://huggingface.co/pipecat-ai/smart-turn-v3/blob/f766f81d3cfdf7737ac64aad813d91bbfd56bf93/smart-turn-v3.2-cpu.onnx).
+- PCM mono 16 kHz, float32 trong [-1,1]. Giữ 8 giây cuối (128.000 mẫu), đệm zero bên trái nếu ngắn, rồi chuẩn hóa `(x-mean)/sqrt(var+1e-7)` trên toàn cửa sổ. STFT FFT 400 (25 ms), hop 160 (10 ms), cửa sổ Hann tuần hoàn, đệm reflect 200 mẫu hai đầu, magnitude bình phương. 80 bộ lọc mel Slaney chuẩn hóa diện tích, dải 0–8 kHz. `log10(max(mel,1e-10))`, bỏ frame cuối, chặn dưới tại max−8, tiếp theo `(log_mel+4)/4`. Đầu ra C-contiguous float32 `[1,80,800]`. Ngưỡng mặc định upstream `p > 0,5`. [inference.py](https://github.com/pipecat-ai/smart-turn/blob/main/inference.py), [audio_utils.py](https://github.com/pipecat-ai/smart-turn/blob/main/audio_utils.py), [Whisper feature extractor](https://github.com/huggingface/transformers/blob/v4.57.3/src/transformers/models/whisper/feature_extraction_whisper.py).
+- Parity: fixture `reference/smart_turn_whisper_parity.npz` tạo từ các hàm NumPy gốc của Transformers v4.57.3 (`mel_filter_bank`, `spectrogram`, `window_function`, `zero_mean_unit_var_norm`, `_np_extract_fbank_features` cùng hàm phụ quy đổi mel), trích từ mã nguồn và chạy cục bộ với NumPy có sẵn. SHA-256 mã gốc `audio_utils.py` = `c038450307a8dbc9a95eed8e413770f34814fa38058121ca9f2eee8dd0dfa958`, `feature_extraction_whisper.py` = `c209e669fae0ea5de92e1846d8790e3d6d66ce28f4cd4071789c2eec88c84a66`. Bốn input xác định (rỗng, hai tần số sin, nhiễu dài >8 giây và xung). Fixture chỉ chứa đặc trưng tín hiệu nhân tạo và xác suất. Bài `test_upstream_parity` luôn kiểm toàn tensor với atol 1e-5, rtol 0, shape, dtype và tính liên tục của bộ nhớ. Bài `test_model_probability_parity` kiểm SHA-256, xác suất trên cả tensor tham chiếu và audio qua wrapper, chỉ skip kèm hướng dẫn tải khi thiếu file ONNX.
+
+### Rà lỗi parity đa nền tảng
+
+- CI Linux commit `b692311` (run 50649473664) vượt qua kiểm log-mel của mẫu rỗng, nhưng xác suất INT8 là 0,9870367050170898 so với fixture Windows 0,9875311851501465, lệch tuyệt đối 0,0004944801330566406. [Annotation lỗi CI](https://github.com/pnthang04/VAD-ondevice/actions/runs/50649473664/job/156287533751).
+- Tái hiện trên Windows với cùng tensor float32 tham chiếu, ONNX Runtime 1.32.0 CPU, một luồng. Khi dùng `ORT_DISABLE_ALL` hoặc `ORT_ENABLE_BASIC`, mẫu rỗng cho đúng giá trị CI. Sai khác tuyệt đối so với `ORT_ENABLE_ALL` lần lượt là 0,00049448 (rỗng), 0,02898437 (sin), 0,00547951 (nhiễu), 0,00117499 (xung). Các phép tối ưu graph và kernel INT8 có thể làm đổi kết quả lượng tử hóa dù tensor đầu vào giống hệt. Chưa có đủ log để xác nhận cấu hình kernel cụ thể trên Linux. Dung sai xác suất của bài kiểm tích hợp ngoại tuyến chọn 0,04 (4 điểm phần trăm), bao phủ mức lệch lớn nhất 0,02898437 đã đo và phần dư cho khác biệt kernel. Đây là dung sai kiểm thử trên bốn mẫu nhân tạo.
+- Rà thêm quy tắc nâng kiểu scalar của NumPy 1.x/2.x. Trên NumPy 1.26.4, đổi sang chế độ promotion `weak` mô phỏng NumPy 2 làm mẫu nhiễu lệch tensor tối đa 3,5762787e-7 và xác suất 0,00249183. Đặt rõ kiểu float64 cho phép tính mẫu số chuẩn hóa, làm tròn về float32 trước khi chia audio. Sau sửa, cả chế độ `legacy` và `weak` cho sai khác tối đa 0 trên bốn tensor và xác suất Windows với ORT mặc định. Giữ dung sai đặc trưng 1e-5.
+- Chạy lại toàn bộ `reference/` trên Windows, 68 passed khi có model, 67 passed và 1 skipped khi tạm chuyển file ONNX khỏi đường dẫn mặc định. Đã thử tải thật từ upstream, kiểm lại file đã tải và xác nhận download sai SHA-256 bị từ chối. Cần CI Linux chạy lại trên bản sửa để xác nhận.
+
+### Phương pháp
+
+- Nguồn và giấy phép tại [docs/data.md](data.md#dữ-liệu-đánh-giá-hết-lượt-nói-tiếng-việt-v12). Pipecat v3.1-test: 191 mẫu Việt TTS có nhãn `endpoint_bool`, chia SHA-256 UUID. FLEURS: 90 câu đọc người thật, tạo cặp nguyên câu/cắt giữa câu, nhãn tự động, dev/test chính thức tách người nói. Tập FLEURS là bài thử mô phỏng độc lập, với cặp cùng câu bootstrap cùng nhóm. Không có nhãn EOT thủ công tiếng Việt trong lượt này.
+- Điểm phân loại clip trực tiếp: chạy Smart Turn một lần tại cuối audio gốc, complete là lớp dương. Đo accuracy, precision, recall, F1, tỷ lệ cắt lời dự kiến = FP/(FP+TN), bỏ sót = FN/(TP+FN). Ngưỡng upstream 0,5 và ngưỡng tối ưu dev Pipecat. Chỉ số này không có timestamp quyết định.
+- Phép đo mô phỏng sau VAD: chạy Silero gốc 16 kHz tuần tự frame 32 ms, state/context đúng spec. Cần ít nhất 3 frame liên tiếp p≥0,50 để xác nhận từng clip có speech. Sau cuối clip (làm tròn lên biên frame, thêm tối đa 31,94 ms), nối zero 1.600 ms cho clip complete hoặc khoảng nghỉ giả định 320/480/640/800/960/1.280 ms cho clip incomplete (chọn theo hash ID, dừng ngay trước mốc giả định nói tiếp). Chỉ xét quyết định từ mốc cuối clip, giữ lịch sử Silero và toàn bộ audio đến thời điểm quyết định. Smart Turn được gọi khi có ít nhất 10 frame p<0,35 liên tiếp, gọi lại mỗi 160 ms trong khoảng lặng. Các baseline chỉ kiểm liên tục p<0,35 đủ 160/320/480/640/800/960/1.280 ms, cùng bộ đếm và quan sát. Không dùng fallback ngoài thời hạn 1.600 ms.
+- TP nếu complete được kết thúc trong 1.600 ms, FP nếu incomplete bị kết thúc trước khi giả định nói tiếp, FN nếu complete chưa kết thúc khi hết thời hạn. Cắt lời sai = FP/(FP+TN); chờ quá lâu = tỷ lệ complete chưa có quyết định ở mốc 800 ms (kể cả FN). Delay p50/p95 chỉ tính trên TP, mốc từ cuối clip đã làm tròn frame (không phải mốc người nói nhường lượt gán nhãn thủ công), chưa cộng thời gian inference, capture hay callback. Các khoảng zero được thêm giống nhau giữa các phương pháp. Chưa đo khoảng nghỉ thực giữa clip incomplete và âm thanh tiếp theo, cũng chưa chấm quyết định sớm bên trong clip. Kết quả delay/cắt lời là proxy có kiểm soát, phụ thuộc phân phối khoảng nghỉ giả định.
+- Chọn ngưỡng Smart Turn trên dev gộp hai nguồn theo F1 cao nhất trong 0,1–0,9 bước 0,1, hòa thì ưu tiên ít cắt lời sai và ngưỡng cao. Chọn ngưỡng phân loại clip trực tiếp trên dev Pipecat theo cùng quy tắc. Baseline chọn trên dev gộp theo F1 rồi ít cắt lời rồi thời lượng ngắn hơn; công bố toàn bộ lưới. Báo trên test riêng. Bootstrap percentile 95% với 2.000 lần, seed 20261220, cụm UUID Pipecat/câu gốc FLEURS, lấy mẫu lại có hoàn lại. Khoảng tin cậy phản ánh biến thiên giữa các clip/câu trong mẫu, chưa phản ánh biến thiên giữa giọng TTS hoặc người nói.
+
+### Kết quả đo thực tế ngày 20/12/2026
+
+Dev 116 mẫu (56 Pipecat, 60 FLEURS), test 255 mẫu (135 Pipecat, 120 FLEURS), tách theo phương pháp trên. Dev khóa Smart Turn sau VAD p>0,50 (F1 82,76%), phân loại trực tiếp p>0,40 (F1 dev Pipecat 77,19%), baseline chọn 1.280 ms (F1 dev gộp 93,75%). Bộ đếm Silero nhận ra speech ít nhất một lần trên toàn bộ 255 mẫu test. Các cấu hình 0,50 mặc định và các độ dài khoảng lặng đã định trước cũng được báo để đối chiếu.
+
+**Phân loại clip tại EOF.** Mọi số trong bảng là % với CI bootstrap 95% trong ngoặc vuông. TTS có nhãn upstream, giọng đọc FLEURS có nhãn tạo tự động.
+
+| Nguồn / ngưỡng | Accuracy | Precision | Recall | F1 | Cắt lời sai dự kiến |
+|---|---:|---:|---:|---:|---:|
+| Pipecat TTS 0,40 (dev) | 80,74 [74,07–86,67] | 81,69 [72,05–90,41] | 81,69 [72,00–90,14] | 81,69 [74,12–88,05] | 20,31 [11,11–30,67] |
+| Pipecat TTS 0,50 (upstream) | 82,96 [76,30–88,89] | 87,50 [78,79–95,31] | 78,87 [69,01–88,00] | 82,96 [75,59–89,33] | 12,50 [5,08–21,43] |
+| FLEURS 0,40 (dev) | 60,83 [54,17–66,67] | 56,57 [52,58–60,87] | 93,33 [86,67–98,33] | 70,44 [66,23–74,33] | 71,67 [60,00–83,33] |
+| FLEURS 0,50 (upstream) | 58,33 [52,50–64,17] | 55,21 [51,49–59,34] | 88,33 [80,00–95,00] | 67,95 [63,51–71,95] | 71,67 [60,00–83,33] |
+
+Tác giả báo accuracy 79,38%, F1 78,6% trên 1.004 mẫu Việt trong benchmark v3.2 CPU. Lượt này dùng mẫu con 135 clip test từ revision v3.1. Ngưỡng dev 0,40 đạt F1 81,69% với 13 FP/64 incomplete và 13 FN/71 complete. [Benchmark gốc](https://huggingface.co/pipecat-ai/smart-turn-v3/blob/main/benchmarks/smart-turn-v3.2-cpu.md).
+
+**Mô phỏng sau Silero VAD, test gộp 255 mẫu.** Accuracy, precision, recall, F1, cắt lời và chờ >800 ms theo % [CI 95%], delay p50/p95 theo ms.
+
+| Phương pháp | Accuracy | Precision | Recall | F1 | Cắt lời sai | Chờ >800 ms | Delay p50/p95 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Smart Turn 0,50 | 68,63 [64,17–73,18] | 62,32 [57,67–66,83] | 98,47 [96,12–100,00] | 76,33 [72,50–79,87] | 62,90 [54,40–71,20] | 3,82 [0,83–7,30] | 128/640 |
+| VAD 160 ms | 51,37 [46,95–55,69] | 51,37 [46,95–55,69] | 100,00 [100,00–100,00] | 67,88 [63,90–71,54] | 100,00 [100,00–100,00] | 0,00 [0,00–0,00] | 0/128 |
+| VAD 320 ms | 52,94 [48,41–57,36] | 52,19 [47,77–56,59] | 100,00 [100,00–100,00] | 68,59 [64,66–72,28] | 96,77 [93,33–99,24] | 0,00 [0,00–0,00] | 128/288 |
+| VAD 480 ms | 60,00 [55,10–64,64] | 56,22 [51,29–60,78] | 100,00 [100,00–100,00] | 71,98 [67,81–75,60] | 82,26 [75,78–88,64] | 0,00 [0,00–0,00] | 288/448 |
+| VAD 640 ms | 67,45 [62,40–72,18] | 61,21 [56,02–66,06] | 100,00 [100,00–100,00] | 75,94 [71,81–79,56] | 66,94 [58,77–75,00] | 0,00 [0,00–0,00] | 448/608 |
+| VAD 800 ms | 74,51 [69,60–79,07] | 66,84 [61,34–72,06] | 100,00 [100,00–100,00] | 80,12 [76,04–83,76] | 52,42 [43,94–61,54] | 0,00 [0,00–0,00] | 608/768 |
+| VAD 960 ms | 80,00 [75,28–84,55] | 71,98 [66,49–77,47] | 100,00 [100,00–100,00] | 83,71 [79,87–87,31] | 41,13 [32,31–50,00] | 32,82 [25,18–41,27] | 768/928 |
+| VAD 1280 ms (dev) | 89,41 [85,61–92,77] | 82,91 [77,44–87,88] | 100,00 [100,00–100,00] | 90,66 [87,29–93,55] | 21,77 [14,96–29,37] | 59,54 [51,09–68,00] | 1088/1248 |
+
+**Kết quả theo nguồn** với Smart Turn và hai baseline đối chiếu 800/1.280 ms. Đầy đủ mọi độ dài và CI theo từng nguồn, cả delay, TP/FP/FN/TN, điểm từng mẫu nằm trong `data/smart-turn/results.json`.
+
+| Nguồn / phương pháp | Accuracy | Precision | Recall | F1 | Cắt lời sai | Chờ >800 ms | Delay p50/p95 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Pipecat TTS Smart Turn | 80,74 [74,07–87,41] | 73,20 [64,04–81,72] | 100,00 [100,00–100,00] | 84,52 [78,08–89,94] | 40,62 [29,23–52,54] | 2,82 [0,00–7,15] | 192/768 |
+| Pipecat TTS VAD 800 ms | 78,52 [71,85–85,19] | 71,00 [62,50–79,80] | 100,00 [100,00–100,00] | 83,04 [76,92–88,76] | 45,31 [32,76–56,92] | 0,00 [0,00–0,00] | 672/768 |
+| Pipecat TTS VAD 1280 ms | 92,59 [88,15–96,30] | 87,65 [80,00–94,32] | 100,00 [100,00–100,00] | 93,42 [88,89–97,08] | 15,62 [7,27–24,62] | 100,00 [100,00–100,00] | 1152/1248 |
+| FLEURS Smart Turn | 55,00 [50,00–60,00] | 52,73 [50,00–55,77] | 96,67 [91,67–100,00] | 68,24 [65,09–71,43] | 86,67 [76,67–95,00] | 5,00 [0,00–11,67] | 0/293 |
+| FLEURS VAD 800 ms | 70,00 [64,17–76,67] | 62,50 [58,25–68,18] | 100,00 [100,00–100,00] | 76,92 [73,62–81,08] | 60,00 [46,67–71,67] | 0,00 [0,00–0,00] | 0/736 |
+| FLEURS VAD 1280 ms | 85,83 [80,00–91,67] | 77,92 [71,43–85,71] | 100,00 [100,00–100,00] | 87,59 [83,33–92,31] | 28,33 [16,67–40,00] | 11,67 [3,33–20,00] | 256/1216 |
+
+Smart Turn gộp TP/FP/FN/TN = 129/78/2/46. Baseline VAD 800 ms = 131/65/0/59, 1.280 ms = 131/27/0/97. Cả hai tập con có nhãn tổng hợp. CI bằng 0 hoặc 100% ở một số ô phản ánh kết quả bootstrap mẫu hiện tại. Delay bằng 0 xuất hiện khi Silero đã tích lũy đủ khoảng lặng trước mốc cuối clip (nhất là FLEURS). CI p95 theo từng nguồn và toàn tập xem JSON.
+
+**Thời gian suy luận thực tế.** Windows x64, AMD Ryzen 5 5600H, Python 3.12.10, NumPy 1.26.4, ORT 1.32.0 CPUExecutionProvider, sequential, intra/inter-op 1, warmup một lần. 2.975 lần gọi gồm cả điểm clip gốc và các lần chấm khoảng lặng dev/test. Dùng `perf_counter` cho wall time và `process_time` cho CPU time (độ phân giải CPU time Windows khoảng 15,625 ms ở lượt đo này). Số đo Smart Turn gồm các bước trong bảng, loại thời gian giải mã audio, Silero và tải model.
+
+| Thành phần | p50 (ms) | p95 (ms) |
+|---|---:|---:|
+| Tính log-mel (wall) | 12,02 | 14,10 |
+| ONNX (wall) | 118,14 | 125,73 |
+| Log-mel + ONNX (CPU) | 125,00 | 140,62 |
+| ONNX (CPU) | 125,00 | 125,00 |
+
+### Quyết định cho v1.2
+
+**Chưa đưa Smart Turn v3.2 CPU vào sản phẩm v1.2 và chưa có cơ sở để fine-tune ngay.** Trên TTS, Smart Turn sau VAD đạt F1 84,52%, giảm median quyết định từ 672 xuống 192 ms so baseline 800 ms, nhưng vẫn cắt sai 40,62% clip incomplete. Trên giọng đọc thật FLEURS, F1 68,24% và cắt sai 86,67%, so VAD 800 ms F1 76,92% và cắt sai 60,00%. Gộp hai nguồn, Smart Turn đạt F1 76,33% (CI 72,50–79,87%), cắt sai 62,90% và chờ quá 800 ms 3,82%. Baseline 800 ms đạt F1 80,12%, cắt sai 52,42% và chờ quá 800 ms 0% trong mô phỏng. Khoảng tin cậy F1 có giao nhau, cần thêm bằng chứng trên hội thoại thật. VAD 1.280 ms giảm cắt sai xuống 21,77% với 59,54% lượt complete chờ >800 ms, chưa đạt mục tiêu độ trễ dù tối đa hóa F1 trên dev. Smart Turn thêm khoảng 125 ms CPU/lần gọi trên PC.
+
+Giới hạn quyết định: 191 clip Pipecat là TTS với nhãn tổng hợp, 90 câu FLEURS là giọng đọc thật với nhãn hoàn chỉnh/cắt giữa câu được tạo tự động. Khoảng lặng là zero nối thêm, thời điểm giả định nói tiếp được chọn theo hash và chưa có âm thanh hội thoại tiếp nối. Các tỷ lệ cắt lời, chờ quá lâu và độ trễ chỉ có ý nghĩa trong mô phỏng này.
+
+Ưu tiên lấy hội thoại tiếng Việt tự nhiên từ điện thoại (có thể dùng nguồn DataHive bổ sung) và gán nhãn thủ công mốc nhường lượt, ngập ngừng, khoảng nghỉ nội lượt, backchannel và lời nói tiếp. Tách người nói, chọn ngưỡng trên dev, chốt giới hạn cắt lời/chờ trước khi chấm test. Thử Smart Turn ngưỡng cao hơn hoặc có thời hạn fallback trên dev mới, đối chiếu baseline 800 ms và 1.280 ms. Nếu vẫn cắt lời nhiều trên tiếng Việt thật, đánh giá fine-tuning với dữ liệu nhãn thủ công đủ lớn. Chưa đo latency callback, CPU/RAM/pin trên thiết bị, chưa kiểm chứng ONNX Mobile và chưa có test hội thoại tiếng Việt thật gán nhãn độc lập.
+
+Tái lập bằng `python reference/fetch_smart_turn.py`, `python -m pytest reference/test_smart_turn.py -q -rs`, `python reference/evaluate_smart_turn.py` từ root. Kết quả thô nằm tại `data/smart-turn/results.json` (Git bỏ qua). Model chỉ được tải vào `data/smart-turn/`. Thư mục `models/smart-turn/` chứa giấy phép và README. Có thể tải riêng model bằng `python reference/fetch_smart_turn.py --model-only`. Không cần cài package mới.

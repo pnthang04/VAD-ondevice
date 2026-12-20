@@ -260,3 +260,9 @@ Thiết bị thật vẫn cần đo CPU, pin, PSS dài hạn, thời gian cài v
 - Runtime ONNX Runtime Web 1.22.0 (MIT), bản WASM một luồng chạy trong Worker. Chỉ lấy bản phát hành tại CI, kiểm SHA-512 trước khi giải nén. Kiểm SHA-256 của model 16 kHz trước khi chép và kèm giấy phép trong bản phát hành.
 - Playwright Core 1.52.0 (Apache-2.0) ghim SHA-512, dùng Chromium do Playwright chỉ định trong CI. CI ghim eSpeak NG 1.51+dfsg-12build1 và FFmpeg 7:6.1.1-3ubuntu5 từ kho Noble có chữ ký và checksum APT để tạo mẫu và ảnh động. GitHub Actions ghim SHA commit đầy đủ, Node ghim 22.16.0. Trình duyệt chỉ dùng tài nguyên cùng nguồn.
 - GitHub Pages triển khai từ push lên main sau khi kiểm thử đạt.
+
+### Khảo sát model hết lượt nói (v1.2)
+
+- Ứng viên Smart Turn v3.2 CPU ONNX INT8, BSD-2-Clause, 8.679.182 byte (~8,28 MiB), Whisper Tiny encoder + bộ phân loại nhị phân. File ONNX dùng để đánh giá được lưu tại `data/smart-turn/` (Git bỏ qua), tải bằng `python reference/fetch_smart_turn.py --model-only` với SHA-256 cố định. Giấy phép và nguồn tại `models/smart-turn/`. Model nhận log-mel 80 × 800 từ tối đa 8 giây PCM mono 16 kHz. [Nguồn model](https://huggingface.co/pipecat-ai/smart-turn-v3).
+- Thử nghiệm Python dùng NumPy và ONNX Runtime CPU sẵn có. `requests` dùng tải dữ liệu, `imageio-ffmpeg` (FFmpeg đã có sẵn) chỉ giải mã FLAC ngoại tuyến khi đánh giá. Không thêm thư viện vào ứng dụng hay thay đổi hợp đồng VAD. Khi tích hợp cần kiểm tra các toán tử INT8 trên ORT Mobile, dung lượng tải xuống cộng dồn với Silero/runtime, thời gian xử lý, RAM và pin trên Android ARM64.
+- Chưa đưa Smart Turn vào sản phẩm v1.2. Phép đo mô phỏng cho F1 gộp thấp hơn baseline VAD 800 ms và tỷ lệ cắt lời cao hơn. Thu thêm dữ liệu hội thoại tiếng Việt có nhãn thủ công và tách người nói theo kế hoạch đợt 2. Xem [đánh giá hết lượt nói tiếng Việt](evaluation.md#đánh-giá-hết-lượt-nói-tiếng-việt-v12).
