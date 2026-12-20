@@ -1,5 +1,45 @@
 # Đánh giá VAD
 
+## Đánh giá bổ sung trên nhãn có người kiểm (20/12/2026)
+
+Đã chạy Silero VAD gốc trên 42 bản ghi, 122,62 phút (229.929 frame) từ bốn nguồn, gồm ViYT-Diar tiếng Việt có nhãn thủ công. Tải 257,77 MB. Chi tiết giấy phép, nguồn và cách tải xem [docs/data.md](data.md).
+
+Khóa hai cấu hình trước khi chấm. A = 0,50 / 0,35 / 320 ms (mặc định), B = 0,25 / 0,15 / 480 ms. Cả hai giữ min speech 96 ms. Model SHA-256 `f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31`, ONNX Runtime 1.32.0 CPU (1 thread intra/inter-op), NumPy 1.26.4.
+
+| Bộ | File | Phút | Frame speech / tổng | Frame bỏ qua khi có collar |
+|---|---:|---:|---:|---:|
+| ViYT-Diar | 20 | 20,83 | 30.731 / 39.061 | 11.127 (28,49%) |
+| Indic DiarBench | 12 | 34,96 | 61.483 / 65.561 | 3.742 (5,71%) |
+| VoxConverse | 8 | 35,36 | 56.841 / 66.300 | 7.694 (11,60%) |
+| AMI | 2 | 31,47 | 45.516 / 59.007 | 4.329 (7,34%) |
+
+F1 / Miss / FAR tính theo phần trăm, gộp TP/FP/FN/TN từng bộ (micro). Collar bỏ frame có trung điểm nằm trong vòng ±250 ms quanh biên speech/non-speech của hợp nhãn mọi người nói, tức cửa sổ 500 ms. Không loại biên chuyển người nói bên trong vùng speech, hoặc biên đầu/cuối file. Kết quả không collar là chỉ số chính.
+
+| Bộ | Cấu hình | F1 / Miss / FAR (0 ms) | F1 / Miss / FAR (±250 ms) |
+|---|---|---:|---:|
+| ViYT-Diar | A | 91,32 / 1,60 / 63,12 | 96,39 / 0,11 / 43,30 |
+| ViYT-Diar | B | 90,28 / 0,60 / 76,78 | 95,13 / 0,0042 / 60,09 |
+| Indic DiarBench | A | 97,51 / 3,27 / 25,18 | 98,35 / 2,92 / 8,48 |
+| Indic DiarBench | B | 97,94 / 1,29 / 42,94 | 98,93 / 1,03 / 27,16 |
+| VoxConverse | A | 95,74 / 2,36 / 38,01 | 97,62 / 1,76 / 25,51 |
+| VoxConverse | B | 94,57 / 0,80 / 63,73 | 96,67 / 0,49 / 53,70 |
+| AMI | A | 93,27 / 10,34 / 8,78 | 95,08 / 8,54 / 3,47 |
+| AMI | B | 94,82 / 5,39 / 16,70 | 96,60 / 3,99 / 10,41 |
+
+Trên ViYT-Diar, B giảm Miss từ 1,60% xuống 0,60% nhưng FAR tăng từ 63,12% lên 76,78%, F1 giảm từ 91,32% xuống 90,28%. Sau khi loại frame gần biên, FAR còn 43,30% / 60,09% cho A/B. Indic và AMI có F1 tăng với B, trong khi VoxConverse giảm. Cả bốn bộ đều có FAR cao hơn với B khi so cùng collar. Chưa đủ cơ sở đổi mặc định.
+
+ViYT-Diar chọn audio video công khai có tiếng nói rõ, gộp khoảng lặng ngắn hơn 250 ms, thiếu thông tin điện thoại, vùng giọng và môi trường thu. Quyền từng video gốc chưa được xác minh. Indic gồm 12 đoạn near-field từ 7 nguồn ghi, bao phủ 4/22 ngôn ngữ. VoxConverse cũng gộp pause ngắn, AMI dùng mix headset và nhãn utterance có đệm lặng. Các bộ đều tập trung giọng nói, ít audio chỉ có nền. Chưa có tập hội thoại tiếng Việt thu bằng điện thoại được người gán nhãn đủ ba vùng giọng và các điều kiện thực tế. Chưa đo trên thiết bị.
+
+WAV mono 16 kHz, PCM16 chia 32768 hoặc float32 nguyên gốc (kẹp [-1, 1] nếu cần, thực tế 0 mẫu bị kẹp); frame 512, reset state/context mỗi file, đệm 0 tại EOF. Gán nhãn theo trung điểm phần audio thực, dự đoán là trạng thái cuối frame. Hai nhãn VoxConverse vượt cuối WAV (bvqnu 24 ms, gukoa 92 ms) được cắt ở cuối audio, giới hạn chấp nhận tối đa 100 ms cho RTTM bộ này. Indic lọc thẻ tiếng động đứng riêng theo [docs/data.md](data.md). Dùng nhãn thời gian công bố, không quét ngưỡng.
+
+```powershell
+data/.venv/Scripts/python.exe -B reference/fetch_human_vad.py
+data/.venv/Scripts/python.exe -B reference/evaluate_human_vad.py
+data/.venv/Scripts/python.exe -B -m pytest reference -q --basetemp data/pytest-human-vad-all
+```
+
+Kết quả từng file, số TP/FP/FN/TN và collar nằm trong `data/human_vad/results.json`. Script đánh giá kiểm size/SHA-256 trước inference. Đã kiểm lại 42/42 bản ghi và chạy 47 test Python thành công (10 test mới cho đọc nhãn, biên và thẻ non-speech).
+
 ## Đánh giá Silero VAD trên tiếng Việt
 
 Ngày đo 19/12/2026. Silero VAD v5 trong repo chạy thật bằng Python 3.12.10, NumPy 1.26.4 và ONNX Runtime 1.32.0 (CPU).

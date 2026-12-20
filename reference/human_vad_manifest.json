@@ -1,0 +1,766 @@
+[
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 0,
+    "name": "vi_000",
+    "labels": [
+      {
+        "size": 184,
+        "sha256": "9bab4d89291cc2283d52ba322129ccd2e037b13731574b68d5cead14b4e498ea"
+      }
+    ],
+    "audio": {
+      "size": 1966574,
+      "sha256": "56662dd5b827ea7cf9ecd6d7dadef858219a2244d54364eb269e6d9147d7bd6f"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 5,
+    "name": "vi_005",
+    "labels": [
+      {
+        "size": 1429,
+        "sha256": "5d4921416562cd231b9ecc4cb5502afb8a4a8f53326e52bc38266eb7cbe46aef"
+      }
+    ],
+    "audio": {
+      "size": 1858756,
+      "sha256": "f15e3a6491a20d2ecc79faad393e84d1b15e72ece73b5c08ce204f1dff90d302"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 10,
+    "name": "vi_010",
+    "labels": [
+      {
+        "size": 1692,
+        "sha256": "70c6a2baa0f2d11cd51de6c60c920da1d092fedbfbe1734450a703d5a6c5eece"
+      }
+    ],
+    "audio": {
+      "size": 3773864,
+      "sha256": "4318121367e32ca96a6ee1d3dfd45a991029410fd4f607a5085e7e23f2789661"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 15,
+    "name": "vi_015",
+    "labels": [
+      {
+        "size": 1485,
+        "sha256": "74e2b2e61d4b918ea9af2c4f299f2a9dbca8f562949896af097a077900ab13bd"
+      }
+    ],
+    "audio": {
+      "size": 3840080,
+      "sha256": "f716c81ab63c15cc9bdd7ebd69381066b816a2add164a8e97f82a899edf3ccf5"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 20,
+    "name": "vi_020",
+    "labels": [
+      {
+        "size": 1003,
+        "sha256": "c10b0b93e8fe627fb1125f96f455b60a581d8b015c29be0388628e5ae79d1352"
+      }
+    ],
+    "audio": {
+      "size": 1896650,
+      "sha256": "4905dd753c881ab94605175c8be43db2bebb38263b0ecba259450adbada9c588"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 25,
+    "name": "vi_025",
+    "labels": [
+      {
+        "size": 1171,
+        "sha256": "5d94b6bff5b113e10bebf1d732e40f181e33224257c608e648716db3c7870827"
+      }
+    ],
+    "audio": {
+      "size": 3840080,
+      "sha256": "e87bf0dcc932d097703eaa5ed0e87ab83cb0792b28329447a831ee026875bd53"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 30,
+    "name": "vi_030",
+    "labels": [
+      {
+        "size": 2522,
+        "sha256": "2a4aad8a557c0b9e5216ecde68f8cc1a2250d4a07d35bb9ed29985e23c7c665c"
+      }
+    ],
+    "audio": {
+      "size": 3840080,
+      "sha256": "c2e30522b34986e12a4cc7f19034ebc5c294e943aeee77a118ad8bf15f1f5d5a"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 35,
+    "name": "vi_035",
+    "labels": [
+      {
+        "size": 549,
+        "sha256": "f373b5b0302989affc609d34d01d2a751cbd1988f099e69797f0ab2a62335f00"
+      }
+    ],
+    "audio": {
+      "size": 2130694,
+      "sha256": "4f1cded88802454bad7a2e0f2c3f1123f0c00fc2f590494473d0e5e407d3b385"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 40,
+    "name": "vi_040",
+    "labels": [
+      {
+        "size": 1797,
+        "sha256": "b7f9990fad67bbfabe511cc240d5f7696c6466cd4460aa60c8fb64f4a4731db7"
+      }
+    ],
+    "audio": {
+      "size": 4235400,
+      "sha256": "67f60667dd7c6efb196a496f3ec2d8bbc3a7dcde405dff358e3f28874b7e4b14"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 45,
+    "name": "vi_045",
+    "labels": [
+      {
+        "size": 2145,
+        "sha256": "139543e78716077312dac54b82a5be650272228c7df1f39ee16b07baf467aa24"
+      }
+    ],
+    "audio": {
+      "size": 3856068,
+      "sha256": "344da9e19d0e3a68b39f15d5cb6b2872bd596213fca090b7ca0bf46573004a19"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 50,
+    "name": "vi_050",
+    "labels": [
+      {
+        "size": 601,
+        "sha256": "1b1a40afd87961069fc5d576dc1906ece4e08cd492ec6a8d7b6503e3d0f60e2b"
+      }
+    ],
+    "audio": {
+      "size": 3843552,
+      "sha256": "59e5df41a32a37be8de1e8a49f0364d40c921d09273ee14e874eb87187d1a70e"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 55,
+    "name": "vi_055",
+    "labels": [
+      {
+        "size": 753,
+        "sha256": "184c06709e4ad39dc2451b6be88b14f871740c6c5e18828daa7dda83c9d8ec13"
+      }
+    ],
+    "audio": {
+      "size": 1936044,
+      "sha256": "3bc485cae224ef7c1720f9d4737431975e174c2e76e5b343c451b93aa766a5e3"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 60,
+    "name": "vi_060",
+    "labels": [
+      {
+        "size": 2050,
+        "sha256": "7849bf1b61eeddd225342c859251315287e8f2142f47ea00a2dff2d9353ebf99"
+      }
+    ],
+    "audio": {
+      "size": 3920080,
+      "sha256": "1bd531ca442c47100e727917a165f4a129bb0aad4701b375a829684af31ee5c6"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 65,
+    "name": "vi_065",
+    "labels": [
+      {
+        "size": 802,
+        "sha256": "d5c264b43e6ad3e4e838e20b1f7721ab1ca1b5bc3481438d3be08151bf27afc1"
+      }
+    ],
+    "audio": {
+      "size": 2215506,
+      "sha256": "936c8daa4371c296f04e86f11025c535497369596947c294379572a8f5675d26"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 70,
+    "name": "vi_070",
+    "labels": [
+      {
+        "size": 189,
+        "sha256": "34f48461c7bfde354381b6627075b4cf6b306af45eff6c2cb41b89ce597bcde3"
+      }
+    ],
+    "audio": {
+      "size": 2035372,
+      "sha256": "65446e4f68883f72a3a9fb538afdbf9cdaa7bea558fdb8acd0cd5a0905e4efb6"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 75,
+    "name": "vi_075",
+    "labels": [
+      {
+        "size": 343,
+        "sha256": "c8270e0b25119f9d58289c417bd6cf9f2256c249090475c320fd27434a62befd"
+      }
+    ],
+    "audio": {
+      "size": 2049976,
+      "sha256": "76b333d6039f8ddadbb7c20c0b421bff809740713d73e769489494b0168990fe"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 80,
+    "name": "vi_080",
+    "labels": [
+      {
+        "size": 1056,
+        "sha256": "95a9716ec20f24ecc57bf492e4db64959a3f0fafe341350d0204bab06d475415"
+      }
+    ],
+    "audio": {
+      "size": 1743212,
+      "sha256": "6c8add07337fe8c1e29e1f45847837fd7516a7d7f0f99c9a1ef1f949c2a65993"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 85,
+    "name": "vi_085",
+    "labels": [
+      {
+        "size": 2398,
+        "sha256": "3dcc42be852702e8049c273dd6923d81a025115e258facd5c1394b7ada2e171f"
+      }
+    ],
+    "audio": {
+      "size": 5486408,
+      "sha256": "7ce44966825c02a1611c7f58aba06b7dea0a18d7f24070867a8401a3739b5c7a"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 90,
+    "name": "vi_090",
+    "labels": [
+      {
+        "size": 2371,
+        "sha256": "b35afd943b54e47cde6ee04f9804c57f64693265226e9da8d895ea58ebe2b205"
+      }
+    ],
+    "audio": {
+      "size": 3840764,
+      "sha256": "0c06fd9e636889ceca819c64ecb2017b2ea0bb8a0fa94b32f8f203dcbbf94480"
+    }
+  },
+  {
+    "repo": "tuanduy1612/ViYT-Diar",
+    "dataset": "viyt",
+    "config": "default",
+    "row": 95,
+    "name": "vi_095",
+    "labels": [
+      {
+        "size": 2101,
+        "sha256": "10317a4ce18149487d08b18e3e5b2d77a0b0883afdf5ad6d160da3c87e5c1296"
+      }
+    ],
+    "audio": {
+      "size": 3840080,
+      "sha256": "7de959365b466fa4c6c4d42d55d38ea75685c7da6b3f00b3e800579ab0668e92"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Assamese",
+    "row": 0,
+    "name": "assamese_001",
+    "labels": [
+      {
+        "size": 841,
+        "sha256": "6d6c6494f66031bec6358729cd63597828f24aa995344bf3ebad231b69a78500"
+      }
+    ],
+    "audio": {
+      "size": 6517804,
+      "sha256": "d1e8bfe5cfb3daab296bda063a5bce1372f08f532b829d0f1d28c0106d667487"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Assamese",
+    "row": 5,
+    "name": "assamese_006",
+    "labels": [
+      {
+        "size": 495,
+        "sha256": "f99f9375fa6fc502230409326f36c4b012bead328a0dbf73dd69d999598e96c6"
+      }
+    ],
+    "audio": {
+      "size": 1388652,
+      "sha256": "68d641a29cff5aae468d6f2cffa0fb40f8f134408c1407438fb46e5676a8954c"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Assamese",
+    "row": 10,
+    "name": "assamese_011",
+    "labels": [
+      {
+        "size": 1614,
+        "sha256": "90fc432048e804abf1cbd7e807f537d6c59c148a5ac2a0e925b52d79b5e0ea7c"
+      }
+    ],
+    "audio": {
+      "size": 6873132,
+      "sha256": "eadda0c6f89304babd0a5b6860dbe6026c9707191dc6ef90dc081d015415fa67"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Bengali",
+    "row": 0,
+    "name": "bengali_001",
+    "labels": [
+      {
+        "size": 1612,
+        "sha256": "f4f840c06e487a90390c592b13f43e37c30d08760c66a96f952543ad8208454a"
+      }
+    ],
+    "audio": {
+      "size": 6143054,
+      "sha256": "7eae296ed638558e54649979a58628238dc417c51d2f12ccae5079ecbff62bc7"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Bengali",
+    "row": 5,
+    "name": "bengali_006",
+    "labels": [
+      {
+        "size": 477,
+        "sha256": "b80684acbc9e12a9700665d62a787e6d4b1aeed56b56009ac90fd376dc802cb7"
+      }
+    ],
+    "audio": {
+      "size": 6391886,
+      "sha256": "acaa935dfd018188c3518536a00634c0e7b76659ca34c9ae9d3ff74cf475b9b9"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Bengali",
+    "row": 10,
+    "name": "bengali_011",
+    "labels": [
+      {
+        "size": 551,
+        "sha256": "359cbab0d156b46530deb226406a77c7d1a4641c68982397107edb609c6142b3"
+      }
+    ],
+    "audio": {
+      "size": 5644366,
+      "sha256": "7a6382bbc70b62272a04e15e4a57fa512106c3d5ab5ca74e848e45d02bda14e1"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Hindi",
+    "row": 0,
+    "name": "hindi_001",
+    "labels": [
+      {
+        "size": 478,
+        "sha256": "4fd819f5f7f166cf401249a5dd690aa1a4dd4cd69b916f8115e45a7f1fe943c1"
+      }
+    ],
+    "audio": {
+      "size": 2410638,
+      "sha256": "bcd54958edc4e5e236bcbab8b91bade2c0db9b48ca9b165574ccbd87d87bd070"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Hindi",
+    "row": 5,
+    "name": "hindi_006",
+    "labels": [
+      {
+        "size": 1178,
+        "sha256": "779748643b67b5150592f6c0a3b34a012d1ded0033d61294694b4dea28b8bfd1"
+      }
+    ],
+    "audio": {
+      "size": 6412366,
+      "sha256": "18479069e368c820ac15e4b0edd51a5b69cc12cc58ab691f14f15d5aa9b52a71"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Hindi",
+    "row": 10,
+    "name": "hindi_011",
+    "labels": [
+      {
+        "size": 781,
+        "sha256": "a7436bd081636a16dd7764dd0f4e8b9101f9e7718991953e146d48fcbb945e91"
+      }
+    ],
+    "audio": {
+      "size": 6228046,
+      "sha256": "4d874b237a19b193e36b89609e17f2531420fca77e1e24d8a91add148215f61b"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Tamil",
+    "row": 0,
+    "name": "tamil_001",
+    "labels": [
+      {
+        "size": 482,
+        "sha256": "6d4657f94f8ef3a076c0badbf24bb74097e383841d3c6af43624ef3781ad1ea0"
+      }
+    ],
+    "audio": {
+      "size": 6429710,
+      "sha256": "d9c4b59fc2de87e92affe668f8d5a197104af3f2146d207957c90eff3dd65066"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Tamil",
+    "row": 5,
+    "name": "tamil_006",
+    "labels": [
+      {
+        "size": 1056,
+        "sha256": "3e6b9c76c1a6e685124d1a4302a629df9bb0b98c675d0876e9f1f48fddb7a317"
+      }
+    ],
+    "audio": {
+      "size": 6168654,
+      "sha256": "a85a09e6f0edcf2f3d0aad8286ec1d660fbfe803a1bad0af6c00fb193964e661"
+    }
+  },
+  {
+    "repo": "sarvamai/indic-diarbench",
+    "dataset": "indic",
+    "config": "Tamil",
+    "row": 10,
+    "name": "tamil_011",
+    "labels": [
+      {
+        "size": 710,
+        "sha256": "e2baa6df47cd9822ecbb4fb6811087cfa49bc79e43a8a68ddd9f5293db7792ab"
+      }
+    ],
+    "audio": {
+      "size": 6524942,
+      "sha256": "0b9c0489dd1bc3431221f80afa6cf3aa8b4db2bfd863a2e4eaa293f7deeffc38"
+    }
+  },
+  {
+    "repo": "ggfox00000/dia-voxconverse-test",
+    "dataset": "vox",
+    "name": "aepyx",
+    "audio_path": "audio/test/aepyx.wav",
+    "label_paths": [
+      "rttm/test/aepyx.rttm"
+    ],
+    "audio": {
+      "size": 5412942,
+      "sha256": "d6aed597425ea4ce852db919912906e45471acd74e18ed3046360cbc3f06c27b"
+    },
+    "labels": [
+      {
+        "size": 1783,
+        "sha256": "fd5bf3e0ecfacaba66d749e75f39574162b8cb472e7910ecadf0fc949d00e9c9"
+      }
+    ]
+  },
+  {
+    "repo": "ggfox00000/dia-voxconverse-test",
+    "dataset": "vox",
+    "name": "bvqnu",
+    "audio_path": "audio/test/bvqnu.wav",
+    "label_paths": [
+      "rttm/test/bvqnu.rttm"
+    ],
+    "audio": {
+      "size": 18327630,
+      "sha256": "7d0bcea6fa9f0d700710b988020ed2777e8c407114926be17f73ec5e7a1517c2"
+    },
+    "labels": [
+      {
+        "size": 5103,
+        "sha256": "e9fb478809368b7a05c0591837c6a6c208f75189a1a99c322ff797f03c4dbae3"
+      }
+    ]
+  },
+  {
+    "repo": "ggfox00000/dia-voxconverse-test",
+    "dataset": "vox",
+    "name": "crylr",
+    "audio_path": "audio/test/crylr.wav",
+    "label_paths": [
+      "rttm/test/crylr.rttm"
+    ],
+    "audio": {
+      "size": 6013006,
+      "sha256": "3b55992535bbce6049a92e282d6c0e2101b498cd44a7f3fb24a1217f358518de"
+    },
+    "labels": [
+      {
+        "size": 2027,
+        "sha256": "ad9e95d94bbb56786263d6c91492544d639708caa4cbb48eafb78175dbad50f6"
+      }
+    ]
+  },
+  {
+    "repo": "ggfox00000/dia-voxconverse-test",
+    "dataset": "vox",
+    "name": "dxokr",
+    "audio_path": "audio/test/dxokr.wav",
+    "label_paths": [
+      "rttm/test/dxokr.rttm"
+    ],
+    "audio": {
+      "size": 5967950,
+      "sha256": "5d5eeef60ddc97bf1e18267da6154fc542c8e621ab137b1d30e2a04c698e9b4b"
+    },
+    "labels": [
+      {
+        "size": 779,
+        "sha256": "8b940ddc3b4a3801541b360465802f2dc997a9fb52c7af4579bf3626e8611505"
+      }
+    ]
+  },
+  {
+    "repo": "ggfox00000/dia-voxconverse-test",
+    "dataset": "vox",
+    "name": "erslt",
+    "audio_path": "audio/test/erslt.wav",
+    "label_paths": [
+      "rttm/test/erslt.rttm"
+    ],
+    "audio": {
+      "size": 4114510,
+      "sha256": "43c36225e10e1fdb6f7e60def6d73d7cb7a53e30ae1cd0c6d328978a3fb3428b"
+    },
+    "labels": [
+      {
+        "size": 1896,
+        "sha256": "26ebf821ed3c636c5d165c108656ad1ad70b885fc7ebccf75c2e0c59e5301dd8"
+      }
+    ]
+  },
+  {
+    "repo": "ggfox00000/dia-voxconverse-test",
+    "dataset": "vox",
+    "name": "fxnwf",
+    "audio_path": "audio/test/fxnwf.wav",
+    "label_paths": [
+      "rttm/test/fxnwf.rttm"
+    ],
+    "audio": {
+      "size": 14405710,
+      "sha256": "d275e38704738bf20fca661eb3fa96eba66b2d8e5f3fedd67de80287eb3ed5ac"
+    },
+    "labels": [
+      {
+        "size": 6515,
+        "sha256": "ab3608658576dbd936571e383344d573bb0811ad1fbd869caf2f6c08274964a1"
+      }
+    ]
+  },
+  {
+    "repo": "ggfox00000/dia-voxconverse-test",
+    "dataset": "vox",
+    "name": "gukoa",
+    "audio_path": "audio/test/gukoa.wav",
+    "label_paths": [
+      "rttm/test/gukoa.rttm"
+    ],
+    "audio": {
+      "size": 7909454,
+      "sha256": "52091efe3207ab83d8276f4dedb7ceea572a851a2b79271b18f00e5745068e33"
+    },
+    "labels": [
+      {
+        "size": 1499,
+        "sha256": "2cca60e7e6eabbfd76a9c5133860d22263237e47456f4a314f468962ec5ba96a"
+      }
+    ]
+  },
+  {
+    "repo": "ggfox00000/dia-voxconverse-test",
+    "dataset": "vox",
+    "name": "iabca",
+    "audio_path": "audio/test/iabca.wav",
+    "label_paths": [
+      "rttm/test/iabca.rttm"
+    ],
+    "audio": {
+      "size": 5740622,
+      "sha256": "5842d588ef45866438db448aaf3226b1ba45d27d4821e5fbef26a878cff46acf"
+    },
+    "labels": [
+      {
+        "size": 3497,
+        "sha256": "551c9c887a103020fd48c13f40101fd880d6942ede612134a8710059c8f8c71e"
+      }
+    ]
+  },
+  {
+    "repo": "ggfox00000/dia-AMICorpus-all",
+    "dataset": "ami",
+    "name": "ES2004a",
+    "audio_path": "amicorpus/ES2004a/audio/ES2004a.Mix-Headset.wav",
+    "label_paths": [
+      "ami_public_manual_1.6.2/segments/ES2004a.A.segments.xml",
+      "ami_public_manual_1.6.2/segments/ES2004a.B.segments.xml",
+      "ami_public_manual_1.6.2/segments/ES2004a.C.segments.xml",
+      "ami_public_manual_1.6.2/segments/ES2004a.D.segments.xml"
+    ],
+    "audio": {
+      "size": 33579394,
+      "sha256": "3e2560b19bee6952c7c7ce041b0f1ea8a7ea9468044c4eea79d2a2c67e24ab0f"
+    },
+    "labels": [
+      {
+        "size": 10232,
+        "sha256": "fdba87577fb6f36139a0f62d5c249921635b53bec92ed127cdfee959f6a8cb2c"
+      },
+      {
+        "size": 19951,
+        "sha256": "130b464da1979e2b269c6b860eb046ac26e2d13b7482752d9befe3146bfc17f4"
+      },
+      {
+        "size": 11557,
+        "sha256": "fc1cdb6c1fd673d35caa84190a85c827db08da60bdcb2a856eca785f4a3b8bde"
+      },
+      {
+        "size": 18503,
+        "sha256": "1ecca19454d5c92b92c8c1825935b24262a355778c7138492dbacf10db9aa83d"
+      }
+    ]
+  },
+  {
+    "repo": "ggfox00000/dia-AMICorpus-all",
+    "dataset": "ami",
+    "name": "IS1009a",
+    "audio_path": "amicorpus/IS1009a/audio/IS1009a.Mix-Headset.wav",
+    "label_paths": [
+      "ami_public_manual_1.6.2/segments/IS1009a.A.segments.xml",
+      "ami_public_manual_1.6.2/segments/IS1009a.B.segments.xml",
+      "ami_public_manual_1.6.2/segments/IS1009a.C.segments.xml",
+      "ami_public_manual_1.6.2/segments/IS1009a.D.segments.xml"
+    ],
+    "audio": {
+      "size": 26844093,
+      "sha256": "6eb5a0ede0d9e72794f976ce7bea5b78133eae969f99b4c5418b43c2468d25b1"
+    },
+    "labels": [
+      {
+        "size": 16056,
+        "sha256": "86f545f8fb114f4ac515fe364bfac318f2e2bda29f8d3248707baa8fc1a845f3"
+      },
+      {
+        "size": 7886,
+        "sha256": "9e5e4e9247f294cbfefb2b470b48b56b5fa5ac59fc033988f2157233dd8944cc"
+      },
+      {
+        "size": 10101,
+        "sha256": "67b7db585df2c2eb5d99a71e27a1d57c5102dd5e5b3877981c1b792111935567"
+      },
+      {
+        "size": 13229,
+        "sha256": "fa930c99ffa100b5318b957df024915ac770f5f623716815843a4aaca9fad7c9"
+      }
+    ]
+  }
+]

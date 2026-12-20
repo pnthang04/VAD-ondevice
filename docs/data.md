@@ -1,5 +1,45 @@
 # Dữ liệu VAD tiếng Việt
 
+## Dữ liệu có mốc thời gian được người gán hoặc kiểm tra (20/12/2026)
+
+Đã tải 42 bản ghi công khai và nhãn tương ứng vào `data/human_vad/`, tổng **257.765.331 byte** (257,77 MB), trong giới hạn tải thêm 2 GB. Bốn nguồn dưới đây có giấy phép công bố, tải được không đăng nhập/token và không phải chấp nhận biểu mẫu truy cập. Audio có sẵn trên Hugging Face. Chỉ dùng cục bộ để đánh giá, không tải trực tiếp từ YouTube hay chạy mã của dataset.
+
+| Bộ và thư mục | Phạm vi lấy | Giấy phép công bố và nguồn nhãn |
+|---|---|---|
+| ViYT-Diar — `viyt/` | 20/100 bản test tiếng Việt, hàng 0, 5, …, 95. 62.175.881 byte | Apache 2.0 theo card do tác giả phát hành. Bài báo MAPR 2025 mục III-B.2 và card xác nhận gán từ đầu bằng Label Studio, gộp khoảng lặng dưới 250 ms. Hội thoại, vlog, podcast và phỏng vấn được tác giả trích từ video công khai. Chưa xác minh quyền riêng của từng video gốc. [Card](https://huggingface.co/datasets/tuanduy1612/ViYT-Diar) · [Bài báo](https://nqkhanh2002.github.io/files/2025002426.pdf) |
+| Indic DiarBench — `indic/` | 12 bản test, hàng 0, 5, 10 của Assamese, Bengali, Hindi, Tamil, đều near-field, 7 nguồn ghi khác nhau. 67.143.525 byte | CC BY 4.0. Bắt đầu bằng ASR, chuyên viên sửa văn bản, thời gian và người nói, kiểm tra lại bởi người kiểm chất lượng và chuyên gia bản ngữ. Mục 3.2 bài báo và card xác nhận các mốc có người kiểm. [Card](https://huggingface.co/datasets/sarvamai/indic-diarbench) · [Bài báo](https://arxiv.org/html/2607.23808v1) |
+| VoxConverse v0.3 — `vox/` | 8 bản test (aepyx, bvqnu, crylr, dxokr, erslt, fxnwf, gukoa, iabca). 67.914.923 byte | CC BY 4.0, tác giả công bố cho nghiên cứu và ghi quyền video vẫn thuộc chủ gốc. Mục 4.2 bài báo mô tả nhãn tự động audio-visual được người xem và sửa, độ chính xác biên mục tiêu 100 ms, tách pause trên 250 ms, không gán tiếng cười. Oxford hiện ghi audio không còn trên web chính, dùng bản mirror WAV/RTTM v0.3. [Nguồn gốc](https://github.com/joonson/voxconverse) · [Bài báo](https://www.isca-archive.org/interspeech_2020/chung20_interspeech.pdf) · [Mirror](https://huggingface.co/datasets/ggfox00000/dia-voxconverse-test) |
+| AMI — `ami/` | ES2004a, IS1009a, hai cuộc họp tiếng Anh, Mix-Headset và 4 file XML đoạn/người nói mỗi cuộc. 60.531.002 byte | CC BY 4.0 theo giấy phép chính thức cập nhật 2017. Nhãn NXT manual v1.6.2 dùng mốc transcriber_start/end do người kiểm và chỉnh từ phân đoạn tự động. Hướng dẫn mục b yêu cầu thêm đệm lặng khoảng 250–500 ms nếu có thể, có thể giữ pause nội câu trong đoạn và bỏ qua đối thoại trước lúc mở họp. Nhãn word-level forced alignment không dùng ở đây. URL WAV chính trả HTTP 503, mirror có WAV và XML gốc. [Giấy phép](https://groups.inf.ed.ac.uk/ami/corpus/license.shtml) · [Hướng dẫn](https://groups.inf.ed.ac.uk/ami/corpus/Guidelines/speech-transcription-manual.v1.1.pdf) · [Mirror](https://huggingface.co/datasets/ggfox00000/dia-AMICorpus-all) |
+
+### Tải lại và kiểm tra
+
+```powershell
+data/.venv/Scripts/python.exe -B reference/fetch_human_vad.py
+data/.venv/Scripts/python.exe -B reference/evaluate_human_vad.py
+data/.venv/Scripts/python.exe -B -m pytest reference -q --basetemp data/pytest-human-vad-all
+```
+
+- Revision nguồn được khóa trong `reference/fetch_human_vad.py`, từng đường dẫn/hàng, kích thước và SHA-256 của audio/nhãn trong `reference/human_vad_manifest.json`. VoxConverse và AMI đối chiếu thêm SHA-256 LFS audio do Hugging Face công bố ngay khi tải lần đầu. ViYT-Diar/Indic sử dụng API Dataset Viewer lấy WAV và mốc thời gian từng hàng từ revision đã khóa, kiểm tra không có ô bị cắt, ID và hash đã ghi khi lấy dữ liệu lần đầu. Nếu viewer đổi revision/bytes thì script báo lỗi. Không cần đọc Parquet hay cài dependency.
+- Nhãn JSON cục bộ chỉ lưu định danh và mốc thời gian. Indic bỏ các đoạn chỉ chứa thẻ noise, laughter, cry, vocalization (43 đoạn thực tế gồm 29 noise, 12 laughter, 2 vocalization), giữ unintelligible, background_speech và các đoạn có lời kèm tiếng động. Các bộ còn lại giữ nhãn vùng gốc. Đánh giá hợp nhất đoạn mọi người nói, vùng ngoài hợp là non-speech. Tất cả file native mono 16 kHz, PCM16 hoặc IEEE float32.
+- `data/.gitignore` đã bỏ qua toàn bộ dữ liệu, nhãn và kết quả. Kết quả đọc tại [Đánh giá VAD](evaluation.md).
+
+### Ứng viên đã kiểm tra thêm
+
+| Nguồn | Loại nhãn và lý do chưa tải |
+|---|---|
+| [VietSpeech](https://huggingface.co/datasets/NhutP/VietSpeech), [vi-stt-mimi-vsv1100](https://huggingface.co/datasets/NobleX-AI/vi-stt-mimi-vsv1100) | VietSpeech gated. Bản STT phái sinh mô tả timestamp từ forced alignment ở cấp từ, chưa có xác nhận người kiểm biên. |
+| [Vietnamese speech web crawl](https://huggingface.co/datasets/Leo-Nguyen/vi-speech-crawl) | Card ghi văn bản không có canh thời gian và chưa đối chiếu audio. |
+| [500 giờ hội thoại điện thoại Nexdata](https://github.com/Nexdata-AI/500-Hours-Vietnamese-Conversational-Speech-Data-by-Mobile-Phone) | Có transcript thủ công, ID và giới tính người nói, nhưng chưa xác minh được nhãn biên speech/silence và chỉ giới thiệu giấy phép thương mại qua nhà cung cấp. |
+| [guynich/multilingual_librispeech_test_vad](https://huggingface.co/datasets/guynich/multilingual_librispeech_test_vad) | CC BY 4.0, 7 ngôn ngữ châu Âu. Card xác nhận nhãn từ ngưỡng động, ước lượng tiếng nền và làm mượt. Nhãn máy. |
+| [Akiki-AI/akiki-vad-silero623-v1-librispeech](https://huggingface.co/datasets/Akiki-AI/akiki-vad-silero623-v1-librispeech) | Xác suất soft label từ Silero, nhãn máy. |
+| [AVA-Speech](https://sites.research.google/gr/ava/download/), [WhisperSeg repack](https://huggingface.co/datasets/nccratliri/vad-human-ava-speech) | [Bài báo AVA](https://arxiv.org/abs/1808.00606) mô tả nhãn hoạt động giọng nói do người gán. Google phát hành CSV CC BY 4.0. Bản đóng gói WAV/JSON của WhisperSeg tự khai Apache 2.0, chưa xác minh giấy phép audio phim gốc. |
+| [ai-coustics/aic_test_calls_en](https://huggingface.co/datasets/ai-coustics/aic_test_calls_en) | Nhãn người gán 10 ms chỉ đánh dấu người nói chính và bỏ giọng nền. Không phù hợp hợp đồng VAD mọi người nói. |
+| [DAI-ASR-I18N](https://huggingface.co/datasets/davidai-labs/DAI-ASR-I18N) | Transcript có người xác minh, yêu cầu đăng nhập và chấp nhận DUA. |
+| [InaGVAD](https://aclanthology.org/2024.lrec-main.785.pdf) | Nhãn bán tự động dùng Whisper và chuyên viên kiểm. Audio Pháp yêu cầu điền đơn, chấp nhận điều kiện nghiên cứu. |
+| [DIHARD](https://dihardchallenge.github.io/dihard1/data.html) | Một số nguồn có phân đoạn người kiểm, một số chuyển từ transcript. Audio phân phối qua LDC, chưa tìm được bộ WAV+nhãn tương ứng tải tự do. |
+| [AISHELL-4](https://openslr.org/111/) | CC BY-SA 4.0, tiếng Quan thoại, có nhãn speech theo người nói. Archive test 5,2 GB vượt giới hạn, chưa xác minh được nguồn tải từng file kèm nhãn người kiểm. |
+| [Multi-Talker-SD](https://huggingface.co/datasets/yihao005/Multi-Talker-SD), [multilingual-diarization-test](https://huggingface.co/datasets/misterkuka/multilingual-diarization-test) | Nhãn RTTM từ cách ghép hội thoại tổng hợp Anh/Quan thoại hoặc các ngôn ngữ châu Âu, chưa có biên được người nghe kiểm chứng. |
+
 ## Bộ dữ liệu đánh giá VAD tiếng Việt
 
 **Tình trạng:** Đã đo các chỉ số VAD trên giọng đọc tiếng Việt từ FLEURS với nhãn RMS tổng hợp, nhiễu ESC-10 và các điều kiện điện thoại mô phỏng bổ sung DEMAND, RIR-Bench-Hard. Chưa có bộ thu hội thoại tiếng Việt bằng điện thoại với nhãn nghe thủ công, chưa đánh giá riêng ba vùng giọng và chưa đo hiệu năng trên thiết bị thật. Xem [kết quả đánh giá](evaluation.md).
