@@ -1,7 +1,6 @@
 package com.example.vad
 
 import android.os.Debug
-import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertTrue
@@ -40,7 +39,7 @@ class BenchmarkInstrumentedTest {
         elapsed.sort()
         val p50 = percentile(elapsed, 0.50)
         val p95 = percentile(elapsed, 0.95)
-        Log.i("VadSdkBenchmark", "VAD_BENCHMARK model+detector frames=${elapsed.size} " +
+        recordBenchmark("VAD_BENCHMARK model+detector frames=${elapsed.size} " +
             "warmup=64 p50_us=${p50 / 1000.0} p95_us=${p95 / 1000.0} " +
             "process_pss_kib_before=${before.pssKiB} process_pss_kib_loaded=${loaded.pssKiB} process_pss_kib_after_close=${after.pssKiB} " +
             "java_heap_kib_before=${before.javaHeapKiB} java_heap_kib_loaded=${loaded.javaHeapKiB} java_heap_kib_after_close=${after.javaHeapKiB} " +

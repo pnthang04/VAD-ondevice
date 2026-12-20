@@ -96,7 +96,7 @@ internal class SessionStats(private val sensitivity: Sensitivity) {
     private fun closeSegment(end: Long) {
         val start = speechStart ?: return
         val segment = SpeechSegment(start, end.coerceAtLeast(start))
-        if (segments.size == RECENT_SEGMENTS) segments.removeFirst()
+        if (segments.size == RECENT_SEGMENTS) segments.removeAt(0)
         segments.addLast(segment)
         closedSpeech += segment.duration
         speechStart = null

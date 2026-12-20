@@ -1,8 +1,13 @@
+import java.security.MessageDigest
+
 plugins {
     id("com.android.library")
     id("org.jetbrains.kotlin.android")
+    jacoco
     id("maven-publish")
 }
+
+val benchmarkEvidence = providers.gradleProperty("vadBenchmarkEvidence").orElse("false")
 
 android {
     namespace = "com.example.vad"
@@ -12,6 +17,7 @@ android {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["vadBenchmarkEvidence"] = benchmarkEvidence.get()
     }
     sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/modelAssets"))
     sourceSets["androidTest"].assets.srcDir(layout.buildDirectory.dir("generated/androidTestVectors"))
@@ -22,6 +28,15 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    testCoverage { jacocoVersion = "0.8.12" }
+    buildTypes { debug { enableUnitTestCoverage = true } }
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        xmlReport = true
+        textReport = true
+        showAll = true
+    }
     testOptions {
         unitTests.all {
             val repoRoot = rootProject.projectDir.parentFile
@@ -56,7 +71,23 @@ dependencies {
 
 val optimizedModel = rootProject.file("../models/optimized/silero_vad_16k.onnx")
 val testVectors = rootProject.file("../testvectors")
+val upstreamModel = rootProject.file("../models/silero_vad.onnx")
+val verifyModelIntegrity by tasks.registering {
+    inputs.files(optimizedModel, upstreamModel)
+    doLast {
+        val expected = mapOf(
+            optimizedModel to "4e3a3358bba74ff7cd2c9a34ad22104ffd74638d2e2d6802b5d8f38f3d88e39c",
+            upstreamModel to "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+        )
+        expected.forEach { (file, hash) ->
+            val actual = MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+                .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            check(actual == hash) { "SHA-256 mismatch for ${file.name}: $actual" }
+        }
+    }
+}
 val copyVadAssets by tasks.registering(Sync::class) {
+    dependsOn(verifyModelIntegrity)
     from(optimizedModel) { rename { "silero_vad.onnx" } }
     into(layout.buildDirectory.dir("generated/modelAssets"))
 }

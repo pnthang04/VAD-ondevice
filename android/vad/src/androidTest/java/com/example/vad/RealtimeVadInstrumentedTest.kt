@@ -84,6 +84,47 @@ class RealtimeVadInstrumentedTest {
         }
     }
 
+    @Test fun permissionRevokedDuringModelStartupNeverOpensCapture() {
+        val checks = AtomicInteger()
+        val context = object : ContextWrapper(contextWithPermission()) {
+            override fun getApplicationContext(): Context = this
+            override fun checkSelfPermission(permission: String): Int =
+                if (permission == Manifest.permission.RECORD_AUDIO && checks.incrementAndGet() > 1) {
+                    PackageManager.PERMISSION_DENIED
+                } else super.checkSelfPermission(permission)
+        }
+        val listener = Listener()
+        RealtimeVad(context, listener).use { vad ->
+            vad.start()
+            awaitStopped(listener)
+            assertEquals(0, listener.frames.get())
+            assertEquals(RealtimeVadErrorCode.PERMISSION_DENIED,
+                (listener.error.get() as RealtimeVadException).code)
+            assertEquals(1, listener.stops.get())
+        }
+    }
+
+    @Test fun permissionRevocationDuringCaptureTerminatesStream() {
+        val revoked = AtomicBoolean(false)
+        val context = object : ContextWrapper(contextWithPermission()) {
+            override fun getApplicationContext(): Context = this
+            override fun checkSelfPermission(permission: String): Int =
+                if (permission == Manifest.permission.RECORD_AUDIO && revoked.get()) {
+                    PackageManager.PERMISSION_DENIED
+                } else super.checkSelfPermission(permission)
+        }
+        val listener = Listener()
+        listener.frameAction = { revoked.set(true) }
+        RealtimeVad(context, listener).use { vad ->
+            vad.start()
+            awaitStopped(listener)
+            assertTrue(listener.frames.get() > 0)
+            assertEquals(RealtimeVadErrorCode.PERMISSION_DENIED,
+                (listener.error.get() as RealtimeVadException).code)
+            assertEquals(1, listener.stops.get())
+        }
+    }
+
     @Test fun modelAndMicrophoneLifecycle() {
         val context = contextWithPermission()
         SileroVad.fromAsset(context.assets, "silero_vad.onnx").use {
@@ -153,6 +194,15 @@ class RealtimeVadInstrumentedTest {
             assertEquals(0, missing.frames.get())
             assertEquals(1, missing.stops.get())
         }
+        val corrupt = Listener()
+        // The bundled license asset is readable but cannot be parsed as ONNX.
+        RealtimeVad(context, corrupt, modelAsset = "licenses/Silero-VAD-LICENSE.txt").use { vad ->
+            vad.start()
+            awaitStopped(corrupt)
+            assertEquals(RealtimeVadErrorCode.MODEL_FAILED, (corrupt.error.get() as RealtimeVadException).code)
+            assertEquals(0, corrupt.frames.get())
+            assertEquals(1, corrupt.stops.get())
+        }
         val listener = Listener()
         listener.frameAction = { throw IllegalStateException("test listener") }
         RealtimeVad(context, listener).use { vad ->
@@ -165,6 +215,19 @@ class RealtimeVadInstrumentedTest {
             assertEquals(1, listener.stops.get())
         }
     }
+    @Test fun slowListenerOverflowsBoundedQueueAndTerminates() {
+        val listener = Listener()
+        listener.frameAction = { Thread.sleep(3000) }
+        RealtimeVad(contextWithPermission(), listener).use { vad ->
+            vad.start()
+            awaitStopped(listener)
+            assertEquals(RealtimeVadErrorCode.QUEUE_OVERFLOW,
+                (listener.error.get() as RealtimeVadException).code)
+            assertEquals(1, listener.frames.get())
+            assertEquals(1, listener.stops.get())
+        }
+    }
+
     @Test fun concurrentStartsAllowOnlyOneStream() {
         val listener = Listener()
         val vad = RealtimeVad(contextWithPermission(), listener)
@@ -198,12 +261,18 @@ class RealtimeVadInstrumentedTest {
         val context = contextWithPermission()
         for (expected in listOf(RealtimeVadErrorCode.MIC_SILENCED, RealtimeVadErrorCode.AUDIO_ROUTE_CHANGED)) {
             val interrupted = AtomicBoolean(false)
+            val framesAtRouteChange = AtomicInteger(-1)
             val listener = Listener()
             // Exercise the real capture, inference and shutdown paths with deterministic
             // Android status observations; the emulator cannot reliably hotplug a mic.
             val status = object : CaptureStatus {
-                override fun routeId(record: AudioRecord): Int =
-                    if (interrupted.get() && expected == RealtimeVadErrorCode.AUDIO_ROUTE_CHANGED) 2 else 1
+                override fun routeId(record: AudioRecord): Int {
+                    if (interrupted.get() && expected == RealtimeVadErrorCode.AUDIO_ROUTE_CHANGED) {
+                        framesAtRouteChange.compareAndSet(-1, listener.frames.get())
+                        return 2
+                    }
+                    return 1
+                }
 
                 override fun silenced(record: AudioRecord): Boolean =
                     interrupted.get() && expected == RealtimeVadErrorCode.MIC_SILENCED
@@ -214,6 +283,9 @@ class RealtimeVadInstrumentedTest {
                 awaitStopped(listener)
                 assertEquals(expected, (listener.error.get() as RealtimeVadException).code)
                 assertTrue(listener.frames.get() > 0)
+                if (expected == RealtimeVadErrorCode.AUDIO_ROUTE_CHANGED) {
+                    assertEquals(framesAtRouteChange.get(), listener.frames.get())
+                }
                 assertEquals(1, listener.stops.get())
             }
         }

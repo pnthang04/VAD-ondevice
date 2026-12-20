@@ -28,6 +28,37 @@ class CoreSdkTest {
         assertThrows(VadInferenceException::class.java) { SileroVad(missing.absolutePath) }
     }
 
+    @Test fun corruptModelFailsAndDoesNotPoisonSubsequentSessions() {
+        val corrupt = File.createTempFile("vad-corrupt-", ".onnx")
+        try {
+            corrupt.writeBytes(byteArrayOf(0x01, 0x02, 0x03))
+            repeat(10) {
+                assertThrows(VadInferenceException::class.java) { SileroVad(corrupt.absolutePath) }
+            }
+            val valid = File(System.getProperty("vad.repoRoot"), "models/optimized/silero_vad_16k.onnx")
+            SileroVad(valid.absolutePath).use { model ->
+                assertTrue(model.process(FloatArray(512)) in 0f..1f)
+            }
+        } finally {
+            corrupt.delete()
+        }
+    }
+
+    @Test fun modelWithUnexpectedOutputNameIsRejectedAtLoad() {
+        val source = File(System.getProperty("vad.repoRoot"), "models/optimized/silero_vad_16k.onnx")
+        val invalid = File.createTempFile("vad-signature-", ".onnx")
+        try {
+            // Equal-length rename throughout the protobuf preserves its structure.
+            val model = source.readBytes().toString(Charsets.ISO_8859_1)
+            assertTrue(model.contains("stateN"))
+            invalid.writeBytes(model.replace("stateN", "stateX").toByteArray(Charsets.ISO_8859_1))
+            val error = assertThrows(VadInferenceException::class.java) { SileroVad(invalid.absolutePath) }
+            assertTrue(error.cause?.message.orEmpty().contains("Unsupported Silero model outputs"))
+        } finally {
+            invalid.delete()
+        }
+    }
+
     @Test fun modelCloseSerializesWithInferenceAndReset() {
         val path = File(System.getProperty("vad.repoRoot"), "models/optimized/silero_vad_16k.onnx")
         val model = SileroVad(path.absolutePath)

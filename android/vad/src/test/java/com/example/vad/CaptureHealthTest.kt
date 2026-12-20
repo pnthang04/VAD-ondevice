@@ -59,6 +59,21 @@ class CaptureHealthTest {
         CaptureHealth(0).checkRoute(2)
     }
 
+    @Test fun negativeReadRemainsTerminalWhenStopWasRequested() {
+        val run = RealtimeVad.CaptureRun()
+        val health = CaptureHealth(0)
+        // The AudioRecord read returned an error, but stop won the race
+        // before capture could acquire the frame publication lock.
+        run.stopping.set(true)
+        assertFalse(run.checkCapture { error("Normal stop should skip policy polling") })
+        assertFalse(run.checkCapture(checkWhileStopping = true) {
+            health.checkRead(-6, 100, hasPermission = { true })
+            true
+        })
+        assertEquals(RealtimeVadErrorCode.AUDIO_READ_FAILED, run.failure.get()?.code)
+        run.publishFrame { error("A failed stream must not publish queued frames") }
+    }
+
     @Test fun readErrorsAndStalledCaptureAreTyped() {
         val health = CaptureHealth(0)
         health.checkRead(0, 1999) { true }

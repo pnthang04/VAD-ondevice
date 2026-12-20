@@ -3,16 +3,17 @@ package com.example.vad.sample
 import com.example.vad.VadEvent
 import com.example.vad.VadEventDetector
 
-fun main() {
-    sensitivityPresetsMatchRequiredParameters()
-    segmentUsesConfirmedRunBoundaries()
-    eofClosesOpenSegmentAtRealSampleCount()
-    selectedSensitivityChangesEndBoundary()
-    historyRetainsRecentFramesInOrder()
-    oldSegmentsStillContributeToTotal()
-    liveTotalNeverDecreases()
-    eofDuringUnconfirmedSilenceClosesAtElapsed()
-    println("8 SessionStats checks passed")
+import org.junit.Test
+
+class SessionStatsTest {
+    @Test fun presets() = sensitivityPresetsMatchRequiredParameters()
+    @Test fun boundaries() = segmentUsesConfirmedRunBoundaries()
+    @Test fun partialEof() = eofClosesOpenSegmentAtRealSampleCount()
+    @Test fun sensitivity() = selectedSensitivityChangesEndBoundary()
+    @Test fun boundedHistory() = historyRetainsRecentFramesInOrder()
+    @Test fun totalIncludesOldSegments() = oldSegmentsStillContributeToTotal()
+    @Test fun monotonicTotal() = liveTotalNeverDecreases()
+    @Test fun eofDuringSilence() = eofDuringUnconfirmedSilenceClosesAtElapsed()
 }
 
 private fun sensitivityPresetsMatchRequiredParameters() {

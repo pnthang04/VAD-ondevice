@@ -1,7 +1,9 @@
 package com.example.vad.sample
 
 import android.Manifest
+import android.content.pm.PackageManager
 import android.os.SystemClock
+import android.system.Os
 import android.view.View
 import android.widget.Button
 import android.widget.TextView
@@ -18,6 +20,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -27,6 +31,24 @@ import org.junit.runner.RunWith
 class RealtimeVadInstrumentedTest {
     @get:Rule
     val microphonePermission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO)
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun debugAppDoesNotInheritOrtTelemetry() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val info = context.packageManager.getPackageInfo(
+            context.packageName, PackageManager.GET_PERMISSIONS or PackageManager.GET_PROVIDERS,
+        )
+        val permissions = info.requestedPermissions.orEmpty()
+        assertTrue(Manifest.permission.RECORD_AUDIO in permissions)
+        assertFalse(Manifest.permission.INTERNET in permissions)
+        assertFalse(Manifest.permission.ACCESS_NETWORK_STATE in permissions)
+        assertFalse(info.providers.orEmpty().any { it.name == "ai.onnxruntime.TelemetryInitializer" })
+        SileroVad.fromAsset(context.assets, "silero_vad.onnx").use { vad ->
+            assertEquals("1", Os.getenv("ORT_DISABLE_TELEMETRY"))
+            assertTrue(vad.process(FloatArray(512)).isFinite())
+        }
+    }
 
     @Test
     fun modelAssetLoadsAndProcessesFrame() {

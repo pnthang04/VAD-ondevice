@@ -8,6 +8,13 @@
 - v0.5 — Android chuẩn hóa vòng đời, lỗi có kiểu và xử lý gián đoạn microphone để tích hợp SDK ổn định.
 - v0.6 — Android bổ sung số mẫu hợp lệ của frame realtime và mã lỗi không xác minh được mic để app mẫu dùng chung SDK, giữ thời lượng và thông báo lỗi.
 
+- v0.7 — Android kiểm tra SHA-256 model trước khi đóng gói, xác minh chữ ký tensor khi nạp và tuần tự hóa kiểm tra route/lỗi đọc với callback frame. Bổ sung cổng CI và kiểm tra bản release R8.
+- v0.8 — Android giữ lỗi đọc microphone đã xảy ra khi stop/close đồng thời, tránh kết thúc nhầm thành EOF bình thường.
+- v0.9 — Android tắt telemetry ONNX Runtime 1.32.0 trước khởi tạo model, loại provider telemetry và quyền mạng do ORT thêm khi merge manifest. App mẫu release nén thư viện native khi đóng gói APK, giữ cổng 20 MiB và kiểm tương thích ELF 16 KiB.
+- v0.10 — Android giới hạn chỉ thị loại provider theo package ORT trong AAR, kiểm quyền/provider ở cả APK debug và từng ABI release. Hợp đồng audio, ngưỡng và API VAD giữ nguyên.
+
+- v0.11 — Android loại provider ORT theo tên lớp trong AAR để AGP dọn cả nút chỉ thị khỏi APK.
+
 ## Audio đầu vào
 - Mono, 16 kHz, PCM 16-bit signed little-endian hoặc float32 trong [-1, 1].
 - Thiết bị có mic khác tần số (44.1/48 kHz) phải resample về 16 kHz trước khi đưa vào VAD (việc này nằm ngoài lõi VAD, ở lớp audio của từng nền tảng).
@@ -16,7 +23,10 @@
 
 ## Model ONNX
 - Thư viện Android đóng gói `models/optimized/silero_vad_16k.onnx` dưới asset `silero_vad.onnx`. Đây là model FP32 chuyên biệt 16 kHz, không có input `sr`. Wrapper truyền hai input `input` (float32 `[1, 576]`, ghép 64 mẫu context và 512 mẫu frame) và `state` (float32 `[2, 1, 128]`). Hai output là `output` (float32 `[1, 1]`) và `stateN` (float32 `[2, 1, 128]`).
+- SHA-256 model đóng gói: `4e3a3358bba74ff7cd2c9a34ad22104ffd74638d2e2d6802b5d8f38f3d88e39c`. SHA-256 model gốc: `f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31`. Gradle kiểm cả hai trước khi copy asset; CI kiểm nội dung AAR/APK và vector kiểm hash asset trên thiết bị.
 - Model gốc vẫn được hỗ trợ. Khi dùng model gốc, wrapper cung cấp `sr = 16000` theo chữ ký model.
+- Android dùng ONNX Runtime 1.32.0. SDK đặt `ORT_DISABLE_TELEMETRY=1` trước lần lấy `OrtEnvironment` đầu tiên trên Android, gọi `setTelemetry(false)` trước khi tạo session và loại provider tự khởi tạo telemetry bằng manifest AAR theo tên lớp `ai.onnxruntime.TelemetryInitializer`. Thiết lập áp dụng chung cho tiến trình. Host dùng ORT cho thành phần khác phải tắt telemetry trước mọi lần khởi tạo ORT. Xem [chính sách runtime 1.32.0](https://github.com/microsoft/onnxruntime/blob/v1.32.0/docs/Privacy.md).
+- SDK xác minh tên input/output, kiểu tensor và số chiều khi khởi tạo. Các chiều động được chấp nhận nếu model chạy với shape theo hợp đồng. Model riêng do host cung cấp phải có nguồn tin cậy; hash ở trên chỉ áp dụng cho model trong repo.
 - Sai khác xác suất giữa model chuyên biệt và model gốc phải nhỏ hơn `1e-3` trên mọi frame của các WAV/JSON vector gốc. Các sự kiện phải khớp chính xác. Kiểm tra parity phải chạy trên JVM và emulator. Kết quả kiểm thử Android cần được xác nhận trên CI.
 
 ## Frame
@@ -52,11 +62,12 @@ Chữ ký cụ thể cho từng ngôn ngữ do task Android/iOS quyết định,
 
 ## SDK Android (API 24+)
 
-- `SileroVad` sở hữu một stream. `process`, `reset` và `close` được tuần tự hóa nội bộ. Caller đưa frame đúng thứ tự thời gian và giữ nguyên mảng trong khi gọi. `close` đồng bộ, gọi lặp an toàn. Sau close, process/reset báo `IllegalStateException`. Frame sai báo `IllegalArgumentException`; lỗi tải/chạy/giải phóng model báo `VadInferenceException`. `VadEventDetector.feed/reset` cũng được tuần tự hóa.
+- `SileroVad` sở hữu một stream. `process`, `reset` và `close` được tuần tự hóa nội bộ. Caller đưa frame đúng thứ tự thời gian và giữ nguyên mảng trong khi gọi. `close` đồng bộ, gọi lặp an toàn. Sau close, process/reset báo `IllegalStateException`. Frame sai báo `IllegalArgumentException`; lỗi tải/chạy/giải phóng model báo `VadInferenceException`. State/context chỉ được cập nhật khi inference thành công. `VadEventDetector.feed/reset` cũng được tuần tự hóa.
 - `RealtimeVad.start()` chạy bất đồng bộ. Sau khi chấp nhận start, mỗi stream có đúng một lần `onStopped()`, kể cả khi lỗi hoặc dừng trong lúc khởi tạo. Start trùng trong lúc chạy/đang dừng hoặc sau close báo lỗi đồng bộ. `stop()` gửi yêu cầu dừng và xử lý hết PCM đã nhận, đệm zero frame cuối theo spec. `close()` gửi yêu cầu dừng tương tự và khóa start vĩnh viễn. Stop/close khi idle hoặc gọi lặp không phát callback bổ sung.
 - `onFrame` chạy trên luồng inference, `onError` và `onStopped` chạy trên luồng capture. Callback cần trả về nhanh, tự chuyển cập nhật UI vào main thread. Nếu stream lỗi, onError được gọi trước onStopped; khi onStopped bắt đầu, model và mic đã được giải phóng. Có thể start lại từ onStopped nếu chưa close; callback stream mới đợi callback kết thúc stream cũ trả về. Không chờ đồng bộ onStopped từ bên trong callback.
 - Host cần thời lượng chính xác có thể triển khai `VadFrameListener` với `onFrame(probability, event, processingTimeNanos, validSamples)`. `validSamples` thuộc 1..512, tính theo mẫu 16 kHz trước khi đệm frame cuối (sau resample và hoàn thành chu kỳ đầu ra tại EOF). Xác suất và sự kiện vẫn dựa trên đủ 512 mẫu. `VadListener` với callback ba tham số tiếp tục được hỗ trợ.
 - `RealtimeVadException.code` phân biệt `CLOSED`, `ALREADY_RUNNING`, `INVALID_CONFIGURATION`, `PERMISSION_DENIED` (có thể xảy ra đồng bộ khi start), `MIC_UNAVAILABLE` (không mở được, dừng thu hoặc quá 2 giây không có mẫu), `MIC_UNVERIFIED` (API 29+, không xác minh được trạng thái thu trong 2 giây hoặc mất cấu hình thu sau khi đã xác minh), `MIC_SILENCED`, `AUDIO_ROUTE_CHANGED`, `AUDIO_READ_FAILED`, `QUEUE_OVERFLOW`, `MODEL_FAILED`, `CALLBACK_FAILED`, `AUDIO_FOCUS_LOST`, `INTERNAL_ERROR`. Callback giữ chữ ký `onError(Throwable)` để tương thích.
+- Sau khi phát hiện thay đổi route hoặc lỗi đọc, SDK không phát thêm callback frame. Lỗi đọc đã xảy ra vẫn được báo nếu host đồng thời gọi stop/close, phần PCM đang chờ không được drain theo EOF bình thường. Một callback đã vào xử lý khi host yêu cầu ngắt focus hoặc queue bị tràn có thể hoàn tất trước onError; onStopped luôn theo sau việc kết thúc worker. Capture tiếp tục đọc trong lúc callback giữ khóa phát frame, kiểm tra lại policy ở vòng đọc kế tiếp và báo QUEUE_OVERFLOW nếu hàng đợi đầy. Host phải bảo đảm callback trả về để SDK giải phóng hoàn toàn model.
 - Host cấp quyền RECORD_AUDIO, quản lý foreground và tự sở hữu audio focus phát âm thanh. SDK chỉ thu mic nên không lấy playback focus. Khi chính sách của host yêu cầu dừng do mất focus, gọi `interruptForAudioFocusLoss()` để kết thúc bằng lỗi; host quyết định khi nào start lại.
 - SDK theo dõi quyền mic, trạng thái recorder, route input và mute hệ thống. API 29+ theo dõi client silenced qua recording configuration/callback, chỉ đưa PCM vào VAD sau khi xác nhận được capture. API 24–28 dựa vào trạng thái mic, quyền, mute và lỗi/timeout đọc từ OS. Không suy luận mic bị chiếm chỉ từ PCM bằng 0. Khi phát hiện gián đoạn, báo lỗi, bỏ phần PCM đang chờ xử lý và không đệm frame cuối; lần start tiếp theo tạo state/context/hysteresis mới. Việc phát hiện phụ thuộc thông tin Android cung cấp.
 

@@ -1,7 +1,6 @@
 package com.example.vad
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.media.AudioFormat
@@ -19,6 +18,8 @@ import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /** Machine-readable reason why a realtime stream could not start or was interrupted. */
 public enum class RealtimeVadErrorCode {
@@ -44,7 +45,10 @@ public interface VadListener {
     /** Terminal [RealtimeVadException] on the capture thread before [onStopped]. */
     public fun onError(error: Throwable): Unit
 
-    /** Microphone and model have been released. The stream can be restarted unless closed. */
+    /**
+     * Microphone and model cleanup has completed. The stream can be restarted unless closed.
+     * The next stream waits for this callback to return. Never wait for its callbacks here.
+     */
     public fun onStopped(): Unit
 }
 
@@ -79,6 +83,14 @@ public class RealtimeVad private constructor(
     /**
      * Creates an idle foreground microphone detector using a model asset in the host app.
      * Thresholds and consecutive frame counts configure hysteresis for 32 ms frames.
+     * @param context Application or activity context; the application context is retained.
+     * @param listener Receives callbacks on SDK workers and must return promptly.
+     * @param modelAsset Asset path for the bundled or a compatible custom ONNX model.
+     * @param startThreshold Inclusive speech threshold, in 0..1.
+     * @param endThreshold Exclusive silence threshold, in 0..startThreshold.
+     * @param minSpeechFrames Positive number of consecutive speech frames.
+     * @param minSilenceFrames Positive number of consecutive silence frames.
+     * Invalid threshold or frame-count configuration is rejected by [start].
      */
     public constructor(
         context: Context,
@@ -102,6 +114,8 @@ public class RealtimeVad private constructor(
 
     /**
      * Starts asynchronously. Every accepted start ends with [VadListener.onStopped].
+     * A rejected start produces no callbacks. A startup failure after acceptance invokes
+     * [VadListener.onError] followed by [VadListener.onStopped].
      * @throws RealtimeVadException when the configuration, lifecycle or permission is invalid.
      */
     public fun start(): Unit {
@@ -141,6 +155,7 @@ public class RealtimeVad private constructor(
     /**
      * Requests terminal interruption when the host's audio focus policy requires capture to stop.
      * The SDK does not request playback audio focus for microphone-only capture.
+     * A callback already in progress may finish before the terminal error is delivered.
      */
     public fun interruptForAudioFocusLoss(): Unit {
         synchronized(lock) {
@@ -162,11 +177,12 @@ public class RealtimeVad private constructor(
         }
     }
 
-    private class CaptureRun {
+    internal class CaptureRun {
         var finishing = false // Guarded by the lifecycle lock.
         val completion = CountDownLatch(1)
         val stopping = AtomicBoolean(false)
         val failure = AtomicReference<RealtimeVadException?>(null)
+        private val publicationLock = ReentrantLock()
 
         fun fail(error: RealtimeVadException) {
             failure.compareAndSet(null, error)
@@ -175,10 +191,9 @@ public class RealtimeVad private constructor(
 
         // Serialize policy observations and publication so no later callback can
         // publish a frame after a terminal capture status has been observed.
-        @Synchronized
-        fun checkCapture(check: () -> Boolean): Boolean {
-            if (stopping.get()) return false
-            return try {
+        fun checkCapture(checkWhileStopping: Boolean = false, check: () -> Boolean): Boolean = publicationLock.withLock {
+            if (!checkWhileStopping && stopping.get()) return@withLock false
+            try {
                 check()
             } catch (error: RealtimeVadException) {
                 fail(error)
@@ -186,9 +201,21 @@ public class RealtimeVad private constructor(
             }
         }
 
-        @Synchronized
+        // Capture must continue reading when a host callback is slow. Retry
+        // policy polling on the next read; a full queue terminates the stream.
+        fun tryCheckCapture(check: () -> Boolean): Boolean {
+            if (!publicationLock.tryLock()) return !stopping.get()
+            return try {
+                checkCapture(check = check)
+            } finally {
+                publicationLock.unlock()
+            }
+        }
+
         fun publishFrame(publish: () -> Unit) {
-            if (failure.get() == null) publish()
+            publicationLock.withLock {
+                if (failure.get() == null) publish()
+            }
         }
     }
 
@@ -217,10 +244,11 @@ public class RealtimeVad private constructor(
                 run.failure.get()
             }
             if (failure != null) {
+                Log.e("RealtimeVad", "Capture failed: ${failure.code}", failure)
                 try {
                     listener.onError(failure)
-                } catch (_: Throwable) {
-                    Log.e("RealtimeVad", "Listener onError failed")
+                } catch (error: Throwable) {
+                    Log.e("RealtimeVad", "Listener onError failed", error)
                 }
             }
             synchronized(lock) {
@@ -229,8 +257,8 @@ public class RealtimeVad private constructor(
             }
             try {
                 listener.onStopped()
-            } catch (_: Throwable) {
-                Log.e("RealtimeVad", "Listener onStopped failed")
+            } catch (error: Throwable) {
+                Log.e("RealtimeVad", "Listener onStopped failed", error)
             } finally {
                 run.completion.countDown()
             }
@@ -255,6 +283,7 @@ public class RealtimeVad private constructor(
             if (Build.VERSION.SDK_INT >= 29) {
                 val callback = object : AudioManager.AudioRecordingCallback() {
                     override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
+                        if (Build.VERSION.SDK_INT < 29) return
                         run.checkCapture {
                             // Confirmation comes from polling the active recorder;
                             // callbacks also catch transient silencing or loss.
@@ -313,25 +342,41 @@ public class RealtimeVad private constructor(
             var verified = false
             while (!run.stopping.get()) {
                 val now = SystemClock.elapsedRealtime()
-                // Route changes are discontinuities even if Android preserves the sink sample rate.
-                health.checkRoute(captureStatus.routeId(record))
-                if (now >= nextCheck) {
-                    verified = run.checkCapture {
+                // Serialize route and recording observations with frame publication,
+                // without letting a slow application callback block audio reads.
+                if (!run.tryCheckCapture {
+                    health.checkRoute(captureStatus.routeId(record))
+                    if (now >= nextCheck) {
                         val silenced = captureStatus.silenced(record)
-                        health.checkRecording(
+                        verified = health.checkRecording(
                             permission = hasPermission(),
                             recording = record.recordingState == AudioRecord.RECORDSTATE_RECORDING,
                             silenced = if (audioManager?.isMicrophoneMute == true) true else silenced,
                             nowMs = now,
                         )
+                        nextCheck = now + 100
                     }
-                    nextCheck = now + 100
-                }
+                    true
+                }) break
                 if (run.stopping.get()) break
                 val count = record.read(samples, 0, samples.size, AudioRecord.READ_NON_BLOCKING)
-                health.checkRead(count, SystemClock.elapsedRealtime(), hasPermission = {
-                    hasPermission()
-                })
+                if (count < 0) {
+                    // The failed read has already happened. A concurrent stop
+                    // must not hide it or drain queued PCM as a normal EOF.
+                    run.checkCapture(checkWhileStopping = true) {
+                        health.checkRead(count, SystemClock.elapsedRealtime(), ::hasPermission)
+                        true
+                    }
+                    if (run.stopping.get()) break
+                } else if (count == 0) {
+                    run.tryCheckCapture {
+                        health.checkRead(count, SystemClock.elapsedRealtime(), ::hasPermission)
+                        true
+                    }
+                    if (run.stopping.get()) break
+                } else {
+                    health.checkRead(count, SystemClock.elapsedRealtime(), ::hasPermission)
+                }
                 if (count == 0) {
                     Thread.sleep(5)
                 } else if (verified && run.failure.get() == null && !queue.offer(samples.copyOf(count))) {
@@ -373,7 +418,6 @@ public class RealtimeVad private constructor(
         }
     }
 
-    @SuppressLint("MissingPermission")
     private fun openRecorder(run: CaptureRun): AudioRecord? {
         var lastError: Exception? = null
         // Keep the recognition source preferred at every supported rate. Some
@@ -381,6 +425,9 @@ public class RealtimeVad private constructor(
         for (source in intArrayOf(MediaRecorder.AudioSource.VOICE_RECOGNITION, MediaRecorder.AudioSource.MIC)) {
             for (rate in intArrayOf(16000, 48000, 44100)) {
                 if (run.stopping.get()) return null
+                if (appContext.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                    throw RealtimeVadException(RealtimeVadErrorCode.PERMISSION_DENIED, "Microphone permission denied")
+                }
                 val minBytes = AudioRecord.getMinBufferSize(
                     rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
                 )

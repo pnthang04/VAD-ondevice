@@ -96,7 +96,7 @@ class MainActivity : VadActivity() {
                 minSilenceFrames = sensitivity.silenceFrames,
             )
             engine.start()
-            return engine::stop
+            return engine::close
         } catch (error: Throwable) {
             micInUse.set(false)
             throw error

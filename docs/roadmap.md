@@ -8,8 +8,8 @@
 
 ### Hiện trạng
 
-- [v1.0.0](releases.md#v100--proof-of-concept) là POC. Android hiện có mã thu mic, FIR resample, model 16 kHz chuyên biệt, API vòng đời và lỗi có kiểu, app mẫu, test JVM/instrumentation và workflow CI. Ứng viên [v1.1.0-alpha.1](releases.md) được cấu hình tại `com.example.vad:vad:1.1.0-alpha.1`; app mẫu dùng `versionName = 1.1.0-alpha.1`, `versionCode = 2`. Workflow khai báo artifact `vad-maven` và `vad-sample-debug`; chưa có bằng chứng ở tài liệu này rằng CI đã chạy đạt hoặc artifact đã được kiểm tra. Cần xác minh CI và thử trên thiết bị thật.
-- [Đánh giá tiếng Việt](evaluation.md) ghi nhận 32 test Python đạt. F1 trên nhãn tổng hợp là 84,58% với mặc định và 89,65% với cấu hình 0,25/0,15/480 ms, kèm đánh đổi FAR tăng từ 1,45% lên 10,20%. Delay thay đổi nhiều theo cách chọn biên RMS. Chưa có nhãn nghe thủ công và chưa đo hiệu năng điện thoại.
+- [v1.0.0](releases.md#v100--proof-of-concept) là POC. Android hiện có mã thu mic, FIR resample, model 16 kHz chuyên biệt, API vòng đời và lỗi có kiểu, app mẫu, test JVM/instrumentation và workflow CI. Ứng viên [v1.1.0-alpha.1](releases.md) được cấu hình tại `com.example.vad:vad:1.1.0-alpha.1`; app mẫu dùng `versionName = 1.1.0-alpha.1`, `versionCode = 2`. Workflow khai báo artifact `vad-maven`, `vad-sample-debug` và APK release theo ABI; chưa có bằng chứng ở tài liệu này rằng CI đã chạy đạt hoặc artifact đã được kiểm tra. Cần xác minh CI và thử trên thiết bị thật.
+- [Đánh giá tiếng Việt](evaluation.md) ghi nhận 32 test Python đạt. F1 trên nhãn tổng hợp là 84,58% với mặc định và 89,65% với cấu hình 0,25/0,15/480 ms, kèm đánh đổi FAR tăng từ 1,45% lên 10,20%. Delay thay đổi nhiều theo cách chọn biên RMS. Lượt đánh giá chuẩn ngày 20/12 có nhãn diarization do người gán trên ViYT-Diar. FAR mặc định 63,12%, cấu hình nhạy 76,78% trên khoảng 4,44 phút non-speech. Cần nghe lại nhãn và thu test đại diện điện thoại, chưa đo hiệu năng thiết bị.
 - [Khảo sát resampler](evaluation.md#khảo-sát-resampler-android) cho thấy tín hiệu 12 kHz ở 48 kHz bị alias xuống 4 kHz với suy giảm −9,54 dB (box) và −71,41 dB (FIR đối chứng) trong mô phỏng Python. FIR streaming đã được triển khai trong Android, cần CI xác minh và đo chất lượng/chi phí trên thiết bị thật.
 
 ### Công nghệ
@@ -120,3 +120,126 @@ Nếu C3 đề xuất đổi mặc định, sau khi người dùng duyệt, sế
 | Phát hành sớm khi mới pass unit test hoặc emulator. | Mỗi mốc đòi bằng chứng đúng bản build, thiết bị thật, review và kiểm tra offline. P4/P5 cần nghiệm thu bản release, giấy phép và người dùng duyệt; lùi mốc nếu thiếu bằng chứng. |
 
 Nguồn nội bộ: [AGENTS.md](../AGENTS.md), [Lộ trình](roadmap.md), [Bảng công việc](agents-board.md), [spec](spec.md), [Android README](../android/README.md), [iOS README](../ios/README.md), [nguồn dữ liệu](data.md) và các báo cáo/mục phát hành đã dẫn ở trên.
+
+
+## Rà soát Android hướng tới production (2026-12-20)
+
+Mức độ đánh giá theo ảnh hưởng lên release và hành vi SDK. Những mục đã sửa cần xác nhận trên CI vì không build tại máy phát triển.
+
+| Mức | Phát hiện | Xử lý / điều kiện đóng |
+|---|---|---|
+| Cao | CI trước đây chỉ chạy API 35, thiếu Lint và cổng coverage JVM. | Ma trận 24/35, Lint debug/release, JaCoCo 0.8.12 có XML/HTML và sàn coverage theo mã lõi. Test JVM/sample chuyển thành JUnit để báo cáo từng test. Đợi CI. |
+| Cao | Consumer rules mới được kiểm tra bằng nội dung AAR, APK mẫu universal khoảng 63 MB chưa có số đo release. | Release R8 + shrink resources, APK theo ABI, kiểm native libs, hash, R8 mapping; chạy VAD ba lần trên release x86_64 ở cả hai API với AAR và metadata Maven thực. CI ghi kích thước debug universal, release universal và từng ABI, cap ARM64 sample 20 MiB. Chưa có số đo thực. |
+| Cao | Kiểm tra route/lỗi đọc có thể đua với việc phát frame từ queue. | Tuần tự hóa kiểm tra gián đoạn với callback frame và bổ sung assertion sau đổi route. Capture dùng tryLock để đọc tiếp, báo tràn queue nếu listener chậm; thêm test hồi quy. Audio focus thuộc host. |
+| Cao | Model sai kiểu/shape hoặc hỏng có thể gây lỗi muộn; kiểm asset chỉ ở test sau build. | Xác minh chữ ký tensor, đóng session khi init lỗi, chỉ commit state/context sau inference thành công, hash hai model trước khi đóng gói, test model hỏng và phiên hợp lệ kế tiếp. |
+| Cao | Chưa có bằng chứng ổn định dài hạn. | Soak emulator: 100 vòng lifecycle sau warm-up (75 vòng close khi đang thu), 60 giây mic, 10 phút PCM tổng hợp, kiểm thread và mức tăng heap/PSS. Giữ yêu cầu 100 vòng và 2 giờ mic trên từng máy thật theo mục 2. |
+| Trung bình | Dependency Gradle trực tiếp đã có version nhưng resolution có thể nhận dynamic/changing; action CI chỉ gắn major tag. | Chặn dynamic/changing, cố định JaCoCo, pin commit SHA của action. Cần bổ sung kiểm checksum dependency Maven/transitive và lockfile lấy từ môi trường CI đã xác thực trước phát hành công khai. |
+| Trung bình | Activity chỉ stop SDK cho từng phiên dùng một lần; tài liệu chưa có hướng dẫn bản minify và các cổng mới. | Activity gọi close, cập nhật KDoc, spec, architecture và integration. |
+| Cao (chờ máy thật) | Mic bị hệ thống thu hồi, route Bluetooth/USB, audio focus theo host, chạy nền/foreground và 16 KiB page size trên thiết bị ARM64 có hành vi theo OEM/OS. | Dùng thiết bị thật API 24 và 35+, xác nhận mã lỗi, thời gian phục hồi, không rò/ANR và không mất frame không báo lỗi. |
+| Nghiêm trọng (chặn nghiệm thu chất lượng) | Đánh giá ViYT-Diar có FAR 63,12% với ngưỡng mặc định, vượt mục tiêu FAR 15% trong mục 2. Mẫu nhãn hiện có còn giới hạn đại diện cho mic điện thoại. | Giữ nguyên ngưỡng trong đợt sửa Android. Kiểm tra lại nhãn và thực hiện P2–P3 trên dữ liệu tiếng Việt đại diện trước khi duyệt chất lượng. |
+| Cao (chờ nghiệm thu) | CPU/pin/nhiệt, latency đầu-cuối, kích thước tải xuống/cài đặt host, ký và pilot chưa có đủ phép đo production. | Thực hiện tiêu chí mục 2, P2–P4 trên đúng bản release, có dữ liệu gán nhãn và sự phê duyệt phát hành. |
+
+JaCoCo là công cụ kiểm thử build-time, không thêm thư viện vào runtime release. Các mức coverage và bộ nhớ hiện là cổng ban đầu đặt theo các thành phần có thể kiểm bằng JVM và độ biến động emulator; cần giữ đầy đủ báo cáo để xử lý nếu CI phát hiện lỗi. Không đổi model, ngưỡng hay thuật toán hysteresis.
+
+
+### Rà lại CI sau run 50586298958
+
+Run [50586298958](https://github.com/pnthang04/VAD-ondevice/actions/runs/50586298958) ghi nhận reference thành công; cả job API 24 và API 35 lỗi ở `:sample:lintDebug`, các bước coverage, instrumentation và release bị bỏ qua. Annotation của run chỉ có thông báo tổng quát; việc tải log và artifact Lint yêu cầu xác thực GitHub. Chưa xác nhận được ID lỗi Lint cụ thể từ báo cáo gốc.
+
+| Mức | Phát hiện qua rà mã nguồn | Xử lý / bằng chứng cần có |
+|---|---|---|
+| Cao | `SessionStats` gọi `removeFirst()` trên cấu trúc Kotlin thực thi giao diện List trong dự án compileSdk 35. API danh sách bổ sung cùng tên ở Android 15 có thể gây lỗi NewApi và cần rà cho API 24. | Dùng `removeAt(0)`; giữ kiểm thử JVM 20 đoạn và bổ sung instrumentation kiểm việc loại đoạn cũ trên API 24/35. Xem [hướng dẫn Android 15](https://developer.android.com/about/versions/15/behavior-changes-15). |
+| Cao | Kiểm quyền khi start đồng bộ có khoảng trống trong thời gian load model; callback trạng thái thu dùng API 29. | Kiểm lại RECORD_AUDIO trước mỗi lần mở recorder, bỏ suppression MissingPermission và giữ xử lý SecurityException. Guard API 29 ngay trong callback; test thu hồi quyền giả lập sau start, trước khi mở mic. |
+| Cao | CI dừng ngay lỗi Lint đầu tiên; bộ lọc log cũ bỏ sót `Error:` và không hiển thị ID/vị trí từ báo cáo. | Tách Lint và JVM, dùng `--continue` cho các task độc lập. Lint vẫn chặn job, xuất XML/text của cả hai module và hai variant; annotation lấy ID, message và vị trí từ XML. CI chạy coverage JVM khi build JVM đạt. |
+| Cao | APK có native ONNX Runtime, chưa có cổng tĩnh kiểm tương thích 16 KiB page size. | CI kiểm PT_LOAD của mọi ELF arm64-v8a/x86_64 trong APK và ZIP alignment bằng Build Tools 35.0.0. Việc chạy VAD thật trên kernel 16 KiB vẫn cần nghiệm thu. Xem [hướng dẫn Android](https://developer.android.com/guide/practices/page-sizes). |
+
+Đã xác minh SHA-256 hai model trong repo khớp spec, kiểm cú pháp workflow và chạy thử bộ đọc Lint XML với dữ liệu kiểm tra tạo riêng (báo cáo sạch, lỗi và thiếu báo cáo). Kiểm tra Android thực hiện qua CI; chưa có kết quả Lint, coverage, kích thước APK hay soak của mã sửa lần này. Cần xác nhận CI thành công trước khi đóng các phát hiện ở trên và thực hiện nghiệm thu thiết bị thật theo mục 2.
+
+### Rà lại CI sau run 50587374340
+
+Run [50587374340](https://github.com/pnthang04/VAD-ondevice/actions/runs/50587374340) báo bốn lỗi NewApi trong mỗi variant debug/release của sample. Lint xác định các getter safe inset của DisplayCutout yêu cầu API 28, trong khi minSdk là 24. Hai bước Lint và đọc báo cáo đều trả mã lỗi 1.
+
+| Mức | Phát hiện | Xử lý / bằng chứng cần có |
+|---|---|---|
+| Cao (chặn CI) | Guard API 28 chỉ bao quanh thao tác lấy DisplayCutout. Các lời gọi safeInsetLeft/Top/Right/Bottom nằm ngoài guard. | Chuyển cả bốn getter vào nhánh API 28–29. API 24–27 dùng system window insets, API 30+ dùng WindowInsets.Type. Giữ Lint chặn lỗi NewApi. [DisplayCutout](https://developer.android.com/reference/android/view/DisplayCutout) |
+| Cao | Ma trận 24/35 bỏ qua nhánh DisplayCutout API 28–29 và mốc bắt đầu dùng recording configuration/callback API 29 của SDK. | Thêm API 29 vào ma trận đầy đủ. Kiểm thử hồi quy dispatch insets thật trên View, gồm cutout lớn hơn system bars và dispatch lặp. Yêu cầu test xuất hiện trong XML ở cả ba API. |
+| Cao | Lỗi read âm đã xảy ra có thể bị bỏ qua nếu host gọi stop/close trước khi capture lấy được khóa phát frame. | Giữ lỗi terminal khi xử lý lần read đó dù đã nhận yêu cầu dừng. Bổ sung unit test tái hiện thứ tự lỗi đọc và stop, kiểm mã AUDIO_READ_FAILED và chặn frame tiếp theo. |
+| Cao | Cổng kết quả sample có điều kiện bỏ qua nếu không tìm thấy file test. Cổng lifecycle thiếu tên một số test thiết yếu. | Bắt buộc có XML sample và các regression test; bổ sung yêu cầu tên test model hỏng, queue overflow, mic chưa xác minh/mất trạng thái và restart từ callback. Xác minh API/ABI emulator trước cả debug instrumentation và release smoke. |
+
+Đã rà lại các lời gọi API theo phiên bản trong sample và SDK, gồm insets API 26/28/30, callback và recording configuration API 29, thao tác List bổ sung ở API 35. SHA-256 hai model khớp spec. Cần CI chạy thành công để xác nhận Lint, coverage, soak và APK release; chưa có số byte APK sau tối ưu được đo trong lượt này. Các mục nghiệm thu thiết bị thật, chất lượng tiếng Việt và xác minh checksum dependency Maven/transitive ở bảng trên vẫn đang mở.
+
+Kiểm tra tại máy trong lượt này đã đạt: đọc YAML workflow và kiểm cú pháp Python nội tuyến, kiểm cú pháp Bash hai script CI, thử cổng Lint với XML sạch/lỗi NewApi/thiếu báo cáo, thử cổng coverage và instrumentation với XML đầy đủ/thiếu bài hồi quy, xác minh UTF-8 và `git diff --check`. XML tổng hợp chỉ xác minh việc thực thi cổng chất lượng. Các bài Kotlin và APK thật do CI chạy.
+
+### Rà lại CI sau run 50588592417
+
+| Mức độ | Phát hiện | Xử lý |
+|---|---|---|
+| Cao (chặn CI) | API 29/35 lỗi bước build release nhưng annotation thiếu lỗi Gradle/R8. Chưa có log để xác nhận task và lớp cụ thể gây lỗi. | Bộ chạy `android/ci/run-checked.py` lưu stdout/stderr, phát các dòng lỗi cùng ngữ cảnh và đuôi log dưới dạng annotation, giữ nguyên exit code. Lint, JVM, device, release, kiểm tra đóng gói và reference trong workflow dùng cơ chế này. XML test lỗi có tên bài và stack trace. Logcat được thu trước khi emulator tắt. |
+| Cao (chặn CI) | Test APK release cũ phụ thuộc trực tiếp vào variant app đã minify, kéo theo xử lý R8/test APK và ABI splits dù smoke test chỉ dùng UI. | Module `release-smoke` tạo APK instrumentation độc lập, không phụ thuộc SDK. App release vẫn dùng AAR Maven thực, bật R8/shrink và tách đủ ABI. CI cài APK x86_64 thực, kiểm target không debuggable và chạy ba lần. Giữ cổng mapping, signature, permission, ELF, zipalign và size. |
+| Cao (chặn CI) | API 24 thiếu cả bốn số đo. Cơ chế thu cũ phụ thuộc tiến trình logcat nền, filter và định dạng log. Thiếu log gốc để xác nhận lỗi cụ thể. | Test ghi từng số đo qua UiAutomation vào file shell trên emulator, xác nhận lệnh ghi thành công. Host xóa evidence cũ, kéo file sau Gradle, giải mã và yêu cầu đúng một số đo cho từng nhãn. Logcat phục vụ chẩn đoán. Giữ số vòng, thời lượng soak và mọi giới hạn bộ nhớ/thread. |
+| Trung bình | Một lỗi device có thể che khuất toàn bộ bước release ở cùng job. | Sau khi Maven artifact đã stage thành công, release build, size và signature có điều kiện chạy riêng. Job vẫn thất bại nếu bất kỳ cổng bắt buộc nào lỗi. |
+
+Cách ghi benchmark dùng script shell do CI stage và đối số Base64 không chứa khoảng trắng vì `UiAutomation.executeShellCommand` trên API 24 chạy argv trực tiếp. [Mã nguồn Android 7](https://android.googlesource.com/platform/frameworks/base/+/android-7.0.0_r4/core/java/android/app/UiAutomationConnection.java).
+
+Đã kiểm tra cú pháp YAML, Python và Bash. Kiểm tra bộ chạy lệnh với lỗi R8 mô phỏng, exit code khác 0 và annotation chứa nội dung lỗi. Cổng benchmark từ chối dữ liệu tổng hợp thiếu, trùng nhãn hoặc Base64 hỏng. SHA-256 hai model khớp spec.
+
+CI còn cần chạy thật trên API 24/29/35. Chưa xác nhận được nguyên nhân chính xác của lỗi Gradle ở lượt cũ hoặc số byte APK release. Nghiệm thu trên máy thật còn các chỉ tiêu CPU/pin/nhiệt, độ trễ đầu-cuối, mic route và gián đoạn OS thực, soak 2 giờ, kernel 16 KiB, chất lượng tiếng Việt và kích thước tải/cài đặt thực tế theo mục 2.
+
+### Rà soát lỗi CI đóng gói và telemetry (run 50590785800)
+
+Bằng chứng từ log CI do người dùng cung cấp (cùng lượt build, byte file APK):
+
+| APK | Byte | MiB |
+|---|---:|---:|
+| Debug universal | 152.962.566 | 145,88 |
+| Release ARM64 | 37.658.192 | 35,91 |
+| Release ARMv7 | 27.107.064 | 25,85 |
+| Release x86 | 44.651.024 | 42,58 |
+| Release x86_64 | 46.296.178 | 44,15 |
+| Release universal | 152.104.522 | 145,06 |
+
+| Mức độ | Nguyên nhân/phát hiện | Xử lý và bằng chứng cần có |
+|---|---|---|
+| Cao (chặn CI) | ARM64 35,91 MiB vượt sàn kích thước tối đa 20 MiB. APK đã tách ABI và R8 nhưng AGP mặc định lưu thư viện native không nén với minSdk ≥ 23. Log zipalign xác nhận `libonnxruntime.so` được căn trang. | Nén JNI ở variant release, giữ đủ bốn ABI, giữ cap 20 MiB, báo byte native gốc và byte ZIP cùng kích thước APK/AAR. CI kiểm tất cả ELF 64-bit, zipalign, chữ ký, R8 mapping, checksum model và license. Chưa có số đo sau sửa. Cần đo riêng dung lượng cài và thời gian cài/mở app do giải nén native khi cài. |
+| Nghiêm trọng (riêng tư, chặn CI) | ORT 1.32.0 bản telemetry khai báo INTERNET, ACCESS_NETWORK_STATE và `ai.onnxruntime.TelemetryInitializer` trong [manifest upstream](https://github.com/microsoft/onnxruntime/blob/v1.32.0/java/src/main/android-telemetry/AndroidManifest.xml). Provider khởi tạo transport tại app startup, sớm hơn lúc nạp model. Manifest app từ trước chỉ khai báo mic nên dependency có thể tự bổ sung quyền mạng. | AAR loại provider và quyền của ORT bằng merge marker; app offline loại cả quyền mạng từ các dependency và provider. SDK đặt `ORT_DISABLE_TELEMETRY=1` trước khi nạp ORT, tắt telemetry qua API trước session. CI kiểm các marker trong AAR, quyền/provider trong mọi APK release và trong package debug/release đã cài, biến môi trường sau khi nạp model. Host cần kiểm manifest cuối khi dùng AGP khác. Cách khai báo chỉ thị trong app được rà lại ở run 50592574588 bên dưới. CI lưu log manifest merger. |
+| Cao (kiểm chứng release) | Cả hai bước đóng gói fail khiến smoke release bị chặn, nên chưa chứng minh consumer rules R8 chạy được. Kiểm tra manifest cũ dừng ngay ở APK đầu tiên. | CI kiểm toàn bộ ABI, thu đầy đủ lỗi và smoke release vẫn chạy nếu build/chữ ký/alignment/quyền đạt dù size fail. Lỗi size vẫn làm job fail, không phát hành APK/AAR ở job lỗi. Smoke bắt buộc trên API 24/29/35. |
+| Trung bình (chuỗi cung ứng) | Các version trực tiếp cố định, Gradle chặn dynamic/changing và model hash đã có. Chưa có dependency verification metadata/lockfile cố định checksum của toàn bộ đồ thị Maven. | Giữ cổng hiện có; cần trích đồ thị và checksum từ CI đáng tin cậy, xác minh trước phát hành công khai. Không đổi phiên bản ORT trong lượt sửa. |
+| Cao (chất lượng chức năng) | Đánh giá tiếng Việt theo nhãn tay ghi FAR 63,12% ở cấu hình A và 76,78% ở B trên ViYT-Diar. | Giữ nguyên ngưỡng; nghiệm thu chất lượng cần tập mic điện thoại tiếng Việt theo roadmap và [evaluation](evaluation.md). |
+
+Kiểm tra cục bộ dùng Python chuẩn, dữ liệu ZIP/ELF tổng hợp để thử cổng APK (5 bài, gồm nén, vượt cap, thiếu ABI và ELF misalignment), đọc YAML/XML, SHA-256 hai model khớp spec. Không build Android cục bộ. Cần CI mới để xác nhận Lint, coverage, instrumentation/soak, smoke minify và kích thước thực sau sửa. Thiết bị thật vẫn cần đo CPU/pin/nhiệt, độ trễ đầu-cuối, soak 2 giờ, mic route/gián đoạn OS, kernel 16 KiB và dung lượng cài đặt.
+
+
+### Rà lại CI sau run 50592574588
+
+Run [50592574588](https://github.com/pnthang04/VAD-ondevice/actions/runs/50592574588) do người dùng cung cấp báo Lint sample debug/release mỗi variant 1 lỗi MissingClass tại chỉ thị loại `ai.onnxruntime.TelemetryInitializer`; hai variant vad có 0 lỗi. JVM không tạo XML test vì Maven Central trả HTTP 429 khi tải JaCoCo 0.8.12. Các bước sau chưa có bằng chứng đạt.
+
+| Mức độ | Phát hiện | Xử lý và bằng chứng cần có |
+|---|---|---|
+| Nghiêm trọng (riêng tư) | Manifest sample lặp chỉ thị loại provider đã có ở AAR. ORT là dependency implementation nội bộ của SDK, nên class provider có thể vắng trên compile classpath của sample. | Tập trung chỉ thị tại AAR, giới hạn theo package nguồn ORT. Giữ chỉ thị loại quyền mạng toàn app. Lint vẫn chặn MissingClass, CI kiểm marker trong AAR, dùng aapt kiểm APK debug và tất cả APK release, giữ kiểm provider/quyền trong instrumentation và smoke release. Cần CI xác minh cả hai đường project dependency và Maven. |
+| Cao (chặn CI) | Maven Central rate limit khi tải JaCoCo. Ba job ma trận cùng tải dependency khi cache lạnh. | Giới hạn một job ma trận chạy đồng thời, lưu cache Gradle trên main và các nhánh thang/dev dài hạn, retry lệnh Gradle build/Lint tối đa hai lần sau 30/90 giây khi log xác nhận HTTP 429 từ Maven Central. Giữ version và sàn coverage, log mọi lần thử. Lỗi compile/Lint/test hoặc rate limit kéo dài vẫn làm job fail. Build trước APK instrumentation, chạy test thiết bị một lần để giữ evidence benchmark nhất quán. |
+| Cao (nghiệm thu release) | Lint và JVM fail nên chưa xác nhận APK sau nén, R8 consumer rules, soak và parity. | Giữ đủ CI trên API 24/29/35, coverage, kiểm kích thước ARM64 tối đa 20 MiB, ELF/ZIP alignment, mapping và smoke minified từ Maven AAR. Bắt buộc tên test parity, benchmark và lifecycle còn thiếu trong cổng XML, bổ sung Lint cho đường tích hợp Maven release. Số đo lần trước 35,91 MiB ARM64 vẫn là số đo trước cấu hình nén, cần số byte mới từ CI. |
+| Cao (ổn định) | Rà vòng đời, lock capture/inference, quyền, route, callback, close và SDK model. Các test đã có bao phủ lỗi model, stop đồng thời, queue overflow, mic mute/route, mất focus, 100 chu kỳ và PCM dài. | Cần kết quả instrumentation thực, benchmark bộ nhớ/thread và kiểm hành vi OS trên máy thật. API 24–28 dựa vào trạng thái mic mà hệ điều hành cung cấp. |
+| Cao (chất lượng sản phẩm) | FAR mặc định 63,12% trên ViYT-Diar có nhãn tay, cao hơn mục tiêu 15%. | Giữ cấu hình VAD, nghiệm thu trên bộ tiếng Việt nhãn nghe tay và mic điện thoại theo mục 2. |
+| Trung bình (chuỗi cung ứng) | Phiên bản trực tiếp cố định và Gradle chặn dynamic/changing. SHA-256 hai model khớp spec. Chưa có checksum/lockfile toàn bộ dependency Maven. | Cần xác minh graph và checksum artifact từ CI tin cậy trước phát hành. |
+| Trung bình (thiết bị) | Cổng emulator chưa đo đầy đủ pin, nhiệt, CPU, độ trễ vật lý, dung lượng cài và route thực. | Nghiệm thu ARM64, kernel 16 KiB, ít nhất một máy API 24, soak 2 giờ, thao tác thu hồi mic và sự cố audio thực theo mục 2. |
+
+Kiểm tra cục bộ không cần Android build: 14 bài Python của cổng APK/ELF, manifest, Lint và retry đã đạt, gồm từ chối retry lỗi Lint/test/compile đồng thời với 429, hết retry vẫn fail, và retry thành công khi lỗi mạng đã hết. Cú pháp YAML/Bash/Python, XML manifest, UTF-8 và git diff --check đạt. SHA-256 model gốc và model tối ưu khớp spec. CI cần chạy lại để xác nhận bản sửa. Chưa có số coverage, kích thước APK mới hoặc kết quả Android runtime của lượt này.
+
+
+### Rà lại cổng Android sau run 50593602427
+
+| Mức độ | Phát hiện | Xử lý |
+|---|---|---|
+| Nghiêm trọng | APK debug còn tên provider ORT. AAR chính thức xác nhận tên lớp và package. AGP có nhánh giữ nút remove khi có selector, nên selector không bảo đảm APK sạch. | Loại theo khóa tên lớp trong VAD AAR. Giới hạn ngoại lệ MissingClass vào đúng nút chỉ thị. Sample dùng quy tắc từ SDK để kiểm chứng cả đường project và Maven. |
+| Cao | Cổng APK debug chặn cả kiểm AAR, instrumentation và smoke release. Một lỗi có thể che lỗi độc lập. | Chạy các bước theo kết quả build đầu vào. Các cổng lỗi vẫn làm job thất bại và chặn upload gói phân phối. |
+| Cao | Chưa có bằng chứng nghiệm thu release từ run này. | CI cần xác nhận Lint, coverage, instrumentation API 24/29/35, soak, số byte từng APK, alignment và smoke R8 trên Maven AAR. |
+
+Thiết bị thật vẫn cần đo CPU, pin, PSS dài hạn, thời gian cài và mở APK nén, tương thích kernel 16 KiB, chuyển route Bluetooth/USB và tranh chấp mic theo OEM. Chất lượng nhận giọng tiếng Việt cần tập có nhãn theo điều kiện thu mục tiêu.
+
+### Rà lại CI API 24 (run 50596682710)
+
+- **Cao, chặn instrumentation.** ddmlib lỗi `Failed to install-write all apks` khi truyền APK test của SDK và APK debug của sample vào phiên cài đặt qua stdin. CI API 24 cài trực tiếp các APK độc lập bằng `adb install --no-streaming` và gọi cùng AndroidJUnitRunner. Báo cáo JUnit chỉ được tạo khi từng test có start và pass tương ứng, tổng số test khớp dòng OK và runner trả mã hoàn tất. Các cổng tên bài test, không skip, soak và benchmark tiếp tục áp dụng. API 29/35 vẫn dùng Gradle connected tests.
+- **Cao, chặn release smoke.** Bỏ hai lệnh điều khiển Wi-Fi và dữ liệu toàn hệ thống. Trên API 24, shell bị từ chối quyền CHANGE_WIFI_STATE trước khi cài APK. Bản minify vẫn phải chạy VAD và kiểm quyền mạng cùng provider trên package đã cài. Kiểm tra chế độ máy bay thực hiện trên máy thật.
+- **Trung bình, độ tin cậy CI.** Đặt đối số xuất benchmark trong DSL. Kiểm Package Manager và ghi dung lượng /data trước khi cài, dành 2 GiB cho /data và lưu log Package Manager khi có lỗi. Cổng XML chạy sau bước thực thi thành công để tránh báo thiếu kết quả như một lỗi độc lập khi khâu cài đặt thất bại.
+
+[Job API 35 của run 50596682710](https://github.com/pnthang04/VAD-ondevice/actions/runs/50596682710/job/156122228741) đã đo APK debug đủ ABI 145,88 MiB, release universal 57,38 MiB và release theo ABI 13,07–16,92 MiB (ARM64 14,29 MiB). Đây là số đo cùng run, với APK debug làm mốc. Run đó qua ở API 29/35. Bản sửa API 24 cần một run mới để xác nhận.

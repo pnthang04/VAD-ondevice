@@ -1,3 +1,14 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Remove only ORT's network requests; host permissions are owned by the host. -->
+    <uses-permission android:name="android.permission.INTERNET"
+        tools:node="remove" tools:selector="ai.onnxruntime" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"
+        tools:node="remove" tools:selector="ai.onnxruntime" />
+    <!-- A selector can leave the removal marker in the final application manifest. -->
+    <application>
+        <provider android:name="ai.onnxruntime.TelemetryInitializer"
+            tools:node="remove" tools:ignore="MissingClass" />
+    </application>
 </manifest>

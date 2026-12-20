@@ -314,13 +314,20 @@ internal class VadScreen(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
                 )
                 view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
-            } else {
-                val cutout = if (Build.VERSION.SDK_INT >= 28) insets.displayCutout else null
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                val cutout = insets.displayCutout
                 view.setPadding(
                     maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),
                     maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0),
                     maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0),
                     maxOf(insets.systemWindowInsetBottom, cutout?.safeInsetBottom ?: 0),
+                )
+            } else {
+                view.setPadding(
+                    insets.systemWindowInsetLeft,
+                    insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight,
+                    insets.systemWindowInsetBottom,
                 )
             }
             insets

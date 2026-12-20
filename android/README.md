@@ -41,12 +41,17 @@ vad.start()
 vad.stop()
 ```
 
-onError() v? onStopped() ch?y tr?n lu?ng ?i?u ph?i sau khi lu?ng suy lu?n d?ng. Callback frame chạy trên luồng suy luận; chuyển cập nhật UI sang main thread. stop() yêu cầu dừng bất đồng bộ. onStopped() đóng đoạn speech còn mở; không phát SpeechEnd giả. Dữ liệu đã thu được xử lý hết, frame cuối và chu kỳ resample còn thiếu được bổ sung im lặng. Hàng đợi đầy sẽ dừng stream và báo lỗi. Có thể cấu hình ngưỡng và số frame hysteresis qua constructor.
+`onError()` và `onStopped()` chạy trên luồng capture sau khi luồng suy luận dừng. Callback frame chạy trên luồng suy luận, host cần chuyển cập nhật UI sang main thread. `stop()` và `close()` yêu cầu dừng bất đồng bộ. `close()` khóa start vĩnh viễn. Khi dừng bình thường, SDK xử lý hết PCM đã nhận và đệm zero frame cuối. Khi gián đoạn hoặc tràn hàng đợi, SDK báo lỗi và bỏ PCM đang chờ. Host đóng đoạn speech còn mở tại `onStopped()`. Có thể cấu hình ngưỡng và số frame hysteresis qua constructor. Host cần quản lý foreground, quyền mic và chính sách audio focus, gọi `interruptForAudioFocusLoss()` khi cần dừng do mất focus.
 
-AudioRecord ưu tiên PCM16 mono 16 kHz, sau đó thử 48 kHz và 44.1 kHz. Phép resample lấy trung bình theo khoảng thời gian mẫu, giữ phần dư nguyên qua các lần đọc để tránh trôi đồng hồ. Buffer thu âm, frame và tensor được tái sử dụng; ONNX Runtime vẫn có cấp phát nội bộ.
+AudioRecord ưu tiên nguồn `VOICE_RECOGNITION`, thử PCM16 mono 16 kHz, 48 kHz và 44,1 kHz rồi thử nguồn `MIC` ở các tần số đó. FIR polyphase hạ mẫu về 16 kHz, giữ pha và lịch sử lọc giữa các lần đọc. Buffer thu âm, frame và tensor được tái sử dụng. Hàng đợi PCM chứa các bản sao chunk, ONNX Runtime vẫn có cấp phát nội bộ.
 
 ## Xử lý frame trực tiếp
 
-Dùng SileroVad(modelPath) hoặc SileroVad.fromAsset(assets, "silero_vad.onnx"). Hàm process(frame) nhận FloatArray đúng 512 mẫu mono 16 kHz đã chuẩn hóa trong [-1, 1]. Mỗi stream dùng một instance trên một thread. Gọi reset() khi bắt đầu stream mới và close() khi kết thúc. VadEventDetector cung cấp hysteresis theo ngưỡng trong docs/spec.md, có thể truyền tham số khi khởi tạo.
+Dùng `SileroVad(modelPath)` hoặc `SileroVad.fromAsset(assets, "silero_vad.onnx")`. Hàm `process(frame)` nhận `FloatArray` đúng 512 mẫu mono 16 kHz đã chuẩn hóa trong [-1, 1]. Mỗi instance sở hữu một stream. `process()`, `reset()` và `close()` được tuần tự hóa nội bộ. Caller cung cấp frame theo thứ tự thời gian và giữ nguyên mảng trong lúc gọi. Gọi `reset()` khi bắt đầu stream mới và `close()` khi kết thúc. `VadEventDetector` cung cấp hysteresis theo ngưỡng trong [spec](../docs/spec.md), có thể truyền tham số khi khởi tạo.
 
 Cần CI xác nhận build, test JVM và instrumentation test (`gradle :vad:connectedDebugAndroidTest`). Cần thiết bị thật để đo độ trễ, CPU, pin, thử thu âm và đánh giá chất lượng resample trên tiếng Việt.
+
+
+## Cổng kiểm thử release trên CI
+
+Workflow Android chạy Lint, unit test có coverage, instrumentation và soak trên emulator API 24/29/35. CI tạo APK release bật R8 và shrink resources, đo kích thước universal và từng ABI, chạy smoke test VAD trên APK x86_64 đã minify. Với điện thoại ARM64, lấy APK `sample-arm64-v8a-release.apk` từ artifact `vad-sample-release-by-abi`. Bản này được ký bằng debug key của CI để thử nghiệm. Xem [hướng dẫn tích hợp](../docs/integration.md) và [điều kiện nghiệm thu](../docs/roadmap.md).

@@ -26,7 +26,10 @@ public class VadEventDetector(
     private var speech = false
     private var count = 0
 
-    /** Consumes a finite probability in 0..1; returns a transition or null. */
+    /**
+     * Consumes a finite probability in 0..1 and returns a transition or null.
+     * @throws IllegalArgumentException if the probability is non-finite or out of range.
+     */
     @Synchronized
     public fun feed(probability: Float): VadEvent? {
         require(probability.isFinite() && probability in 0f..1f) { "Probability must be finite and in 0..1" }

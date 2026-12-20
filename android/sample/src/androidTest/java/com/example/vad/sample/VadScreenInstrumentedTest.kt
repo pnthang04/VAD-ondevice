@@ -3,9 +3,14 @@ package com.example.vad.sample
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Insets
 import android.graphics.Rect
+import android.os.Build
+import android.os.SystemClock
+import android.view.DisplayCutout
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.widget.Button
 import android.widget.ScrollView
 import android.widget.TextView
@@ -20,6 +25,81 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class VadScreenInstrumentedTest {
+    @Test
+    @Suppress("DEPRECATION")
+    fun windowInsetsProtectContentOnSupportedApis() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            // Older APIs have no public WindowInsets builder. Wait for a real
+            // window inset dispatch before constructing a legacy test input.
+            var original: WindowInsets? = null
+            if (Build.VERSION.SDK_INT < 29) {
+                val deadline = SystemClock.elapsedRealtime() + 5000
+                do {
+                    scenario.onActivity { original = it.window.decorView.rootWindowInsets }
+                    if (original != null) break
+                    SystemClock.sleep(20)
+                } while (SystemClock.elapsedRealtime() < deadline)
+            }
+            scenario.onActivity { activity ->
+                val screen = VadScreen(activity, false, Sensitivity.DEFAULT, {}, {})
+                val expected: Rect
+                val insets = if (Build.VERSION.SDK_INT >= 30) {
+                    expected = Rect(11, 43, 13, 29)
+                    WindowInsets.Builder()
+                        .setInsetsIgnoringVisibility(WindowInsets.Type.systemBars(), Insets.of(7, 19, 13, 29))
+                        .setInsetsIgnoringVisibility(WindowInsets.Type.displayCutout(), Insets.of(11, 43, 0, 0))
+                        .build()
+                } else if (Build.VERSION.SDK_INT >= 29) {
+                    expected = Rect(11, 43, 13, 31)
+                    val cutout = DisplayCutout(
+                        Rect(11, 43, 9, 31),
+                        listOf(Rect(0, 100, 11, 140), Rect(100, 0, 140, 43),
+                            Rect(391, 100, 400, 140), Rect(100, 769, 140, 800)),
+                    )
+                    WindowInsets.Builder()
+                        .setSystemWindowInsets(Insets.of(7, 19, 13, 29))
+                        .setDisplayCutout(cutout)
+                        .build()
+                } else {
+                    val legacyInsets = requireNotNull(original) { "No insets dispatched by the test window" }
+                    val bars = Rect(7, 19, 13, 29)
+                    expected = Rect(bars)
+                    if (Build.VERSION.SDK_INT >= 28) {
+                        val cutout = legacyInsets.displayCutout
+                        if (cutout != null) {
+                            expected.set(
+                                maxOf(bars.left, cutout.safeInsetLeft),
+                                maxOf(bars.top, cutout.safeInsetTop),
+                                maxOf(bars.right, cutout.safeInsetRight),
+                                maxOf(bars.bottom, cutout.safeInsetBottom),
+                            )
+                        }
+                    }
+                    legacyInsets.replaceSystemWindowInsets(bars)
+                }
+                screen.root.dispatchApplyWindowInsets(insets)
+                assertEquals(expected, Rect(screen.root.paddingLeft, screen.root.paddingTop,
+                    screen.root.paddingRight, screen.root.paddingBottom))
+                // Insets can be dispatched more than once after configuration changes.
+                screen.root.dispatchApplyWindowInsets(insets)
+                assertEquals(expected, Rect(screen.root.paddingLeft, screen.root.paddingTop,
+                    screen.root.paddingRight, screen.root.paddingBottom))
+            }
+        }
+    }
+
+    @Test
+    fun segmentHistoryEvictsOldEntriesOnDevice() {
+        val stats = SessionStats(Sensitivity.DEFAULT)
+        repeat(20) { addSegment(stats) }
+        stats.finish()
+        val snapshot = stats.snapshot()
+        assertEquals(8, snapshot.segments.size)
+        assertEquals(19L * 13 * FRAME_SAMPLES, snapshot.segments.first().start)
+        assertEquals(12L * 13 * FRAME_SAMPLES, snapshot.segments.last().start)
+        assertEquals(20L * 3 * FRAME_SAMPLES, snapshot.totalSpeech)
+    }
+
     @Test
     fun compactMicrophoneIdleShowsAllSummaryFields() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
