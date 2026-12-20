@@ -1,12 +1,12 @@
 # Tích hợp SDK Android
 
-Thư viện VAD chạy tại chỗ trên thiết bị, yêu cầu Android API 24 trở lên. API công khai nằm trong package `com.example.vad`. Đầu vào lõi là audio mono 16 kHz. Realtime tự thu PCM16 mono, ưu tiên 16 kHz rồi thử 48 kHz và 44,1 kHz, có FIR resample nội bộ. SDK ưu tiên nguồn `VOICE_RECOGNITION` ở cả ba tần số, sau đó thử lại với nguồn `MIC`. Cấu hình Android hiện tại dùng compileSdk 35, Kotlin 2.1.21 và JVM 17.
+Thư viện VAD chạy tại chỗ trên thiết bị, yêu cầu Android API 24 trở lên. API công khai nằm trong package `io.github.pnthang04.vad`. Đầu vào lõi là audio mono 16 kHz. Realtime tự thu PCM16 mono, ưu tiên 16 kHz rồi thử 48 kHz và 44,1 kHz, có FIR resample nội bộ. SDK ưu tiên nguồn `VOICE_RECOGNITION` ở cả ba tần số, sau đó thử lại với nguồn `MIC`. Cấu hình Android hiện tại dùng compileSdk 35, Kotlin 2.1.21 và JVM 17.
 
 ## Lấy artifact
 
 Mở GitHub Actions, chọn workflow **Android and reference tests** và chọn lượt chạy thành công ứng với commit cần tích hợp. CI được cấu hình để tạo các artifact dưới đây sau khi kiểm thử (cần xác nhận bằng một lượt CI thành công).
 
-- `vad-maven` chứa `com/example/vad/vad/1.1.0-alpha.1/` với ba file `vad-1.1.0-alpha.1.aar`, `vad-1.1.0-alpha.1.pom` và `vad-1.1.0-alpha.1.module`.
+- `vad-maven` chứa `io/github/pnthang04/vad/vad/1.1.0-alpha.1/` với ba file `vad-1.1.0-alpha.1.aar`, `vad-1.1.0-alpha.1.pom` và `vad-1.1.0-alpha.1.module`.
 - `vad-sample-debug` chứa `sample-debug.apk`, bản debug universal tương thích workflow demo.
 - `vad-sample-release-by-abi` chứa APK đã minify/shrink và tách `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Chọn đúng ABI điện thoại (đa số máy mới dùng arm64-v8a). CI dùng debug key chỉ để cài và kiểm thử bản release.
 - `android-quality-api-24/29/35` và `android-device-test-reports-api-24/29/35` lưu Lint (XML/text), unit coverage và kết quả instrumentation theo API. Khi bước CI lỗi, annotation hiển thị dòng lỗi và ngữ cảnh của công cụ. Lint có thêm ID và vị trí nguồn, test có tên bài và stack trace từ XML. Artifact lưu log đầy đủ, gồm các lần retry tải Maven Central và báo cáo manifest merger.
@@ -16,7 +16,7 @@ Sau khi CI tạo và stage repository `vad-maven` vào `android/vad/build/maven-
 
 ### Tích hợp Maven từ artifact CI
 
-Giải nén `vad-maven` vào thư mục `vad-maven/` cạnh file `settings.gradle.kts` của dự án host, giữ nguyên cấu trúc `com/example/vad/...`. Thêm repository cục bộ vào khối `dependencyResolutionManagement` hiện có của host:
+Giải nén `vad-maven` vào thư mục `vad-maven/` cạnh file `settings.gradle.kts` của dự án host, giữ nguyên cấu trúc `io/github/pnthang04/vad/...`. Thêm repository cục bộ vào khối `dependencyResolutionManagement` hiện có của host:
 
 ```kotlin
 // settings.gradle.kts
@@ -26,7 +26,7 @@ dependencyResolutionManagement {
         mavenCentral()
         maven {
             url = uri(rootDir.resolve("vad-maven"))
-            content { includeGroup("com.example.vad") }
+            content { includeGroup("io.github.pnthang04.vad") }
         }
     }
 }
@@ -35,7 +35,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("com.example.vad:vad:1.1.0-alpha.1")
+    implementation("io.github.pnthang04.vad:vad:1.1.0-alpha.1")
 }
 ```
 
@@ -90,9 +90,9 @@ Mỗi frame là đúng 512 mẫu float32 mono ở 16 kHz, hữu hạn và trong 
 
 ```kotlin
 import android.content.Context
-import com.example.vad.SileroVad
-import com.example.vad.VadEvent
-import com.example.vad.VadEventDetector
+import io.github.pnthang04.vad.SileroVad
+import io.github.pnthang04.vad.VadEvent
+import io.github.pnthang04.vad.VadEventDetector
 
 // Run on a worker thread. Each item is a complete 512-sample frame.
 fun processStream(context: Context, frames: Iterable<FloatArray>, onEvent: (VadEvent) -> Unit) {
@@ -119,10 +119,10 @@ Manifest của AAR có quyền `RECORD_AUDIO`, được merge vào manifest host
 ```
 
 ```kotlin
-import com.example.vad.RealtimeVad
-import com.example.vad.RealtimeVadException
-import com.example.vad.VadEvent
-import com.example.vad.VadFrameListener
+import io.github.pnthang04.vad.RealtimeVad
+import io.github.pnthang04.vad.RealtimeVadException
+import io.github.pnthang04.vad.VadEvent
+import io.github.pnthang04.vad.VadFrameListener
 
 // Create once for the host lifecycle.
 val realtime = RealtimeVad(context, object : VadFrameListener {

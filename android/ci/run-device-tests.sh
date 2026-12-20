@@ -55,7 +55,7 @@ run_suite() {
 }
 
 status=0
-run_suite vad com.example.vad.test/androidx.test.runner.AndroidJUnitRunner \
+run_suite vad io.github.pnthang04.vad.test/androidx.test.runner.AndroidJUnitRunner \
     -e vadBenchmarkEvidence true || status=$?
 if [ "$status" -ne 0 ]; then
     echo "::notice::Library instrumentation failed before benchmark validation"
@@ -66,5 +66,5 @@ else
     echo '::error::Cannot retrieve benchmark evidence from the emulator'
     status=1
 fi
-run_suite sample com.example.vad.sample.test/androidx.test.runner.AndroidJUnitRunner || status=$?
+run_suite sample io.github.pnthang04.vad.sample.test/androidx.test.runner.AndroidJUnitRunner || status=$?
 exit "$status"

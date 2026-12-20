@@ -563,7 +563,7 @@ Mô phỏng đạt tiêu chí suy giảm 12 kHz ít nhất 50 dB và sai lệch 
 **Kiểm thử Kotlin.** Đã bổ sung unit test biên độ 1 kHz, alias 12 kHz, độ trễ nhóm, DC, passthrough, chia chunk, drift và EOF. Chưa build/chạy unit test Kotlin do không tìm thấy Gradle và Java trên PATH, đồng thời repo chưa có Gradle wrapper. Khi có môi trường build, chạy từ thư mục `android`:
 
 ```powershell
-gradle :vad:testDebugUnitTest --tests com.example.vad.PcmFrameAssemblerTest
+gradle :vad:testDebugUnitTest --tests io.github.pnthang04.vad.PcmFrameAssemblerTest
 ```
 
 Chưa đo CPU, pin, bộ nhớ, độ trễ đầu-cuối và chất lượng VAD tiếng Việt của FIR mới trên điện thoại.

@@ -2,7 +2,7 @@ name: Android demo capture
 
 on:
   push:
-    branches: [thang/dev/demo, thang/dev/fe]
+    branches: [thang/dev/demo, thang/dev/fe, thang/dev/rename]
   workflow_dispatch:
 
 permissions:

@@ -143,7 +143,7 @@ jobs:
           group = pom.findtext('m:groupId', namespaces=ns)
           artifact = pom.findtext('m:artifactId', namespaces=ns)
           version = pom.findtext('m:version', namespaces=ns)
-          assert group == 'com.example.vad' and artifact == 'vad' and version
+          assert group == 'io.github.pnthang04.vad' and artifact == 'vad' and version
           assert pom.findtext('m:packaging', namespaces=ns) == 'aar'
           dependencies = pom.findall('m:dependencies/m:dependency', ns)
           assert any(
@@ -222,8 +222,8 @@ jobs:
           } <= soak, f'Missing soak test results: {soak}'
           executed = {(case.get('classname'), case.get('name')) for case in cases}
           required = {
-              ('com.example.vad.VectorInstrumentedTest', 'packagedModelMatchesReferenceAndResets'),
-              ('com.example.vad.BenchmarkInstrumentedTest', 'modelAndDetectorFrameCost'),
+              ('io.github.pnthang04.vad.VectorInstrumentedTest', 'packagedModelMatchesReferenceAndResets'),
+              ('io.github.pnthang04.vad.BenchmarkInstrumentedTest', 'modelAndDetectorFrameCost'),
           }
           assert required <= executed, f'Missing parity or benchmark tests: {required - executed}'
           lifecycle = {case.get('name') for case in cases if case.get('classname', '').endswith('.RealtimeVadInstrumentedTest')}

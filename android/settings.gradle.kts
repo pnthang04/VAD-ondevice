@@ -16,7 +16,7 @@ dependencyResolutionManagement {
                 forRepository {
                     maven { url = uri(rootDir.resolve("vad/build/maven-artifact")) }
                 }
-                filter { includeGroup("com.example.vad") }
+                filter { includeGroup("io.github.pnthang04.vad") }
             }
         }
     }

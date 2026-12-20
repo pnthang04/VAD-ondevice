@@ -10,7 +10,7 @@ plugins {
 val benchmarkEvidence = providers.gradleProperty("vadBenchmarkEvidence").orElse("false")
 
 android {
-    namespace = "com.example.vad"
+    namespace = "io.github.pnthang04.vad"
     publishing { singleVariant("release") }
     compileSdk = 35
     defaultConfig {
@@ -103,7 +103,7 @@ tasks.named("preBuild").configure {
     }
 }
 
-group = "com.example.vad"
+group = "io.github.pnthang04.vad"
 version = "1.1.0-alpha.1"
 
 afterEvaluate {
@@ -117,6 +117,13 @@ afterEvaluate {
                 pom {
                     name.set("VAD on-device")
                     description.set("On-device voice activity detection SDK")
+                    licenses {
+                        license {
+                            name.set("MIT License")
+                            url.set("https://opensource.org/license/mit")
+                            distribution.set("repo")
+                        }
+                    }
                 }
             }
         }

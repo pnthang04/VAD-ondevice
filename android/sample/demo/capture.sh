@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 trap 'status=$?; printf "::error file=%s,line=%s::command failed (exit %s): %s\n" "${BASH_SOURCE[0]}" "$LINENO" "$status" "$BASH_COMMAND"' ERR
-APP=com.example.vad.sample
+APP=io.github.pnthang04.vad.sample
 FILES=/sdcard/Android/data/$APP/files
 mkdir -p docs/images
 adb install android/sample/build/outputs/apk/debug/sample-debug.apk

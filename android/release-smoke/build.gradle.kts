@@ -6,10 +6,10 @@ plugins {
 // A separately signed instrumentation APK. It has no dependency on the VAD
 // implementation and instruments the installed, non-debuggable release APK.
 android {
-    namespace = "com.example.vad.sample.smoke"
+    namespace = "io.github.pnthang04.vad.sample.smoke"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.example.vad.sample.smoke"
+        applicationId = "io.github.pnthang04.vad.sample.smoke"
         minSdk = 24
         targetSdk = 35
     }

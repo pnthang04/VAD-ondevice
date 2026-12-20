@@ -8,10 +8,10 @@ val ciReleaseTest = providers.gradleProperty("ciReleaseTest").map(String::toBool
 val splitApk = providers.gradleProperty("splitApk").map(String::toBoolean).orElse(false)
 
 android {
-    namespace = "com.example.vad.sample"
+    namespace = "io.github.pnthang04.vad.sample"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.example.vad.sample"
+        applicationId = "io.github.pnthang04.vad.sample"
         minSdk = 24
         targetSdk = 35
         versionCode = 2
@@ -61,7 +61,7 @@ androidComponents {
 
 dependencies {
     if (ciReleaseTest.get()) {
-        implementation("com.example.vad:vad:1.1.0-alpha.1")
+        implementation("io.github.pnthang04.vad:vad:1.1.0-alpha.1")
     } else {
         implementation(project(":vad"))
     }

@@ -41,7 +41,7 @@ class ApkQualityTest(unittest.TestCase):
             (self.licenses / name).write_bytes(b"test license")
         mapping = self.build / "outputs/mapping/release/mapping.txt"
         mapping.parent.mkdir(parents=True)
-        mapping.write_text("com.example.vad.SileroVad -> a.b:\n", encoding="utf-8")
+        mapping.write_text("io.github.pnthang04.vad.SileroVad -> a.b:\n", encoding="utf-8")
         aar = self.root / "vad/build/outputs/aar/vad-release.aar"
         aar.parent.mkdir(parents=True)
         with ZipFile(aar, "w") as archive:

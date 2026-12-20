@@ -4,5 +4,5 @@
     </application>
     <instrumentation
         android:name="androidx.test.runner.AndroidJUnitRunner"
-        android:targetPackage="com.example.vad.sample" />
+        android:targetPackage="io.github.pnthang04.vad.sample" />
 </manifest>

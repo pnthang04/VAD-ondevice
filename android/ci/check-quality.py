@@ -96,7 +96,7 @@ def check_coverage():
             "SileroVad.kt": 65,
             "VadEventDetector.kt": 80,
             "PcmFrameAssembler.kt": 80,
-            "com/example/vad/CaptureHealth": 80,
+            "io/github/pnthang04/vad/CaptureHealth": 80,
         },
         "sample": {"SessionStats.kt": 80},
     }
@@ -123,13 +123,13 @@ def check_coverage():
         assert all(c.find("failure") is None and c.find("error") is None for c in cases)
         if module == "vad":
             required = {
-                ("com.example.vad.CaptureHealthTest", "negativeReadRemainsTerminalWhenStopWasRequested"),
-                ("com.example.vad.CoreSdkTest", "corruptModelFailsAndDoesNotPoisonSubsequentSessions"),
-                ("com.example.vad.CoreSdkTest", "modelWithUnexpectedOutputNameIsRejectedAtLoad"),
-                ("com.example.vad.CoreSdkTest", "modelCloseSerializesWithInferenceAndReset"),
-                ("com.example.vad.CoreSdkTest", "modelResetCloseAndInvalidFrame"),
-                ("com.example.vad.VectorTest", "optimizedModelMatchesReferenceAndResets"),
-                ("com.example.vad.VectorTest", "originalModelMatchesReferenceAndResets"),
+                ("io.github.pnthang04.vad.CaptureHealthTest", "negativeReadRemainsTerminalWhenStopWasRequested"),
+                ("io.github.pnthang04.vad.CoreSdkTest", "corruptModelFailsAndDoesNotPoisonSubsequentSessions"),
+                ("io.github.pnthang04.vad.CoreSdkTest", "modelWithUnexpectedOutputNameIsRejectedAtLoad"),
+                ("io.github.pnthang04.vad.CoreSdkTest", "modelCloseSerializesWithInferenceAndReset"),
+                ("io.github.pnthang04.vad.CoreSdkTest", "modelResetCloseAndInvalidFrame"),
+                ("io.github.pnthang04.vad.VectorTest", "optimizedModelMatchesReferenceAndResets"),
+                ("io.github.pnthang04.vad.VectorTest", "originalModelMatchesReferenceAndResets"),
             }
             executed = {(c.get("classname"), c.get("name")) for c in cases}
             assert required <= executed, f"Missing JVM regression tests: {required - executed}"
@@ -194,8 +194,8 @@ def check_apks():
     mapping = build / "outputs/mapping/release/mapping.txt"
     assert mapping.is_file() and mapping.stat().st_size > 0, "R8 mapping missing"
     mapping_lines = mapping.read_text(encoding="utf-8").splitlines()
-    assert any(line.startswith("com.example.vad.SileroVad -> ") and
-               line != "com.example.vad.SileroVad -> com.example.vad.SileroVad:"
+    assert any(line.startswith("io.github.pnthang04.vad.SileroVad -> ") and
+               line != "io.github.pnthang04.vad.SileroVad -> io.github.pnthang04.vad.SileroVad:"
                for line in mapping_lines), "VAD class was not obfuscated by R8"
     baseline = debug.stat().st_size
     with ZipFile(debug) as archive:

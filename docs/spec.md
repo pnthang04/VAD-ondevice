@@ -1,6 +1,7 @@
 # docs/spec.md — hợp đồng kỹ thuật VAD
 
 ## Changelog
+- Đổi package API Android thành `io.github.pnthang04.vad` trước bản phát hành công khai đầu tiên.
 - v0.1 — bản nháp ban đầu (M0).
 - v0.2 — thống nhất so sánh hysteresis ở float32 và quy định kết thúc stream để các nền tảng xử lý nhất quán tại ngưỡng và frame cuối.
 - v0.3 — Android thay lọc hộp bằng FIR low-pass polyphase để giảm alias khi hạ mẫu về 16 kHz, giữ số mẫu đầu ra và tính nhất quán khi chia chunk và ghi rõ độ trễ nhóm và xử lý EOF.
@@ -61,6 +62,8 @@ Xác suất và hai threshold được biểu diễn ở độ chính xác IEEE 
 Chữ ký cụ thể cho từng ngôn ngữ do task Android/iOS quyết định, nhưng ngữ nghĩa phải giống nhau.
 
 ## SDK Android (API 24+)
+
+- Package API Android: `io.github.pnthang04.vad`.
 
 - `SileroVad` sở hữu một stream. `process`, `reset` và `close` được tuần tự hóa nội bộ. Caller đưa frame đúng thứ tự thời gian và giữ nguyên mảng trong khi gọi. `close` đồng bộ, gọi lặp an toàn. Sau close, process/reset báo `IllegalStateException`. Frame sai báo `IllegalArgumentException`; lỗi tải/chạy/giải phóng model báo `VadInferenceException`. State/context chỉ được cập nhật khi inference thành công. `VadEventDetector.feed/reset` cũng được tuần tự hóa.
 - `RealtimeVad.start()` chạy bất đồng bộ. Sau khi chấp nhận start, mỗi stream có đúng một lần `onStopped()`, kể cả khi lỗi hoặc dừng trong lúc khởi tạo. Start trùng trong lúc chạy/đang dừng hoặc sau close báo lỗi đồng bộ. `stop()` gửi yêu cầu dừng và xử lý hết PCM đã nhận, đệm zero frame cuối theo spec. `close()` gửi yêu cầu dừng tương tự và khóa start vĩnh viễn. Stop/close khi idle hoặc gọi lặp không phát callback bổ sung.

@@ -8,7 +8,7 @@
 
 ### Hiện trạng
 
-- [v1.0.0](releases.md#v100--proof-of-concept) là POC. Android hiện có mã thu mic, FIR resample, model 16 kHz chuyên biệt, API vòng đời và lỗi có kiểu, app mẫu, test JVM/instrumentation và workflow CI. Ứng viên [v1.1.0-alpha.1](releases.md) được cấu hình tại `com.example.vad:vad:1.1.0-alpha.1`; app mẫu dùng `versionName = 1.1.0-alpha.1`, `versionCode = 2`. Workflow khai báo artifact `vad-maven`, `vad-sample-debug` và APK release theo ABI; chưa có bằng chứng ở tài liệu này rằng CI đã chạy đạt hoặc artifact đã được kiểm tra. Cần xác minh CI và thử trên thiết bị thật.
+- [v1.0.0](releases.md#v100--proof-of-concept) là POC. Android hiện có mã thu mic, FIR resample, model 16 kHz chuyên biệt, API vòng đời và lỗi có kiểu, app mẫu, test JVM/instrumentation và workflow CI. Ứng viên [v1.1.0-alpha.1](releases.md) được cấu hình tại `io.github.pnthang04.vad:vad:1.1.0-alpha.1`; app mẫu dùng `versionName = 1.1.0-alpha.1`, `versionCode = 2`. Workflow khai báo artifact `vad-maven`, `vad-sample-debug` và APK release theo ABI; chưa có bằng chứng ở tài liệu này rằng CI đã chạy đạt hoặc artifact đã được kiểm tra. Cần xác minh CI và thử trên thiết bị thật.
 - [Đánh giá tiếng Việt](evaluation.md) ghi nhận 32 test Python đạt. F1 trên nhãn tổng hợp là 84,58% với mặc định và 89,65% với cấu hình 0,25/0,15/480 ms, kèm đánh đổi FAR tăng từ 1,45% lên 10,20%. Delay thay đổi nhiều theo cách chọn biên RMS. Lượt đánh giá chuẩn ngày 20/12 có nhãn diarization do người gán trên ViYT-Diar. FAR mặc định 63,12%, cấu hình nhạy 76,78% trên khoảng 4,44 phút non-speech. Cần nghe lại nhãn và thu test đại diện điện thoại, chưa đo hiệu năng thiết bị.
 - [Khảo sát resampler](evaluation.md#khảo-sát-resampler-android) cho thấy tín hiệu 12 kHz ở 48 kHz bị alias xuống 4 kHz với suy giảm −9,54 dB (box) và −71,41 dB (FIR đối chứng) trong mô phỏng Python. FIR streaming đã được triển khai trong Android, cần CI xác minh và đo chất lượng/chi phí trên thiết bị thật.
 
@@ -53,7 +53,7 @@ Phương pháp đo chung cho từng bản ứng viên: lưu SHA commit/model, c�
 
 ## 4. Task triển khai
 
-Mỗi dòng là một đầu việc nhỏ để giao `gpt-6-luna`. Các file mới dự kiến được đánh dấu `(mới)`. Ký hiệu đường dẫn: `K` = `android/vad/src/main/java/com/example/vad/`, `T` = `android/vad/src/test/java/com/example/vad/`, `I` = `android/vad/src/androidTest/java/com/example/vad/`, `S` = `android/sample/src/main/`, `ST` = `android/sample/src/androidTest/java/com/example/vad/sample/`. Phụ thuộc `U` xem mục 5.
+Mỗi dòng là một đầu việc nhỏ để giao `gpt-6-luna`. Các file mới dự kiến được đánh dấu `(mới)`. Ký hiệu đường dẫn: `K` = `android/vad/src/main/java/io/github/pnthang04/vad/`, `T` = `android/vad/src/test/java/io/github/pnthang04/vad/`, `I` = `android/vad/src/androidTest/java/io/github/pnthang04/vad/`, `S` = `android/sample/src/main/`, `ST` = `android/sample/src/androidTest/java/io/github/pnthang04/vad/sample/`. Phụ thuộc `U` xem mục 5.
 
 Các task cùng nhóm **∥** được phép chạy song song khi đã đủ phụ thuộc và khác file. Ưu tiên hoàn thành mốc theo thứ tự, riêng chuẩn bị dữ liệu/thiết bị và rà giấy phép có thể làm ngay. Giao việc theo `docs/agents-board.md`, kiểm tra usage trước mỗi đợt, dùng đúng nhánh theo AGENTS.md. Khi cần sửa thêm file, sếp phân lại phạm vi trước khi giao. Build/test Android thực hiện trên CI; máy phát triển hiện thiếu RAM và ổ đĩa nên không cài thêm công cụ hoặc build Android cục bộ.
 
@@ -75,7 +75,7 @@ Các task cùng nhóm **∥** được phép chạy song song khi đã đủ ph�
 | C3 / P3 | ai | `reference/tune_eval.py`, `docs/evaluation.md` | Quét dev giữa mặc định và các ứng viên, bao gồm 0,25/0,15/480 ms; so Miss, FAR, độ trễ từng nhóm và chọn cấu hình có căn cứ. | P2, B2, C1–C2 nếu đổi resampler / ∥5 |
 | C4 / P3 | tester | `I/VadBenchmarkTest.kt`, `T/VectorTest.kt` | So box và ứng viên trên máy thật bằng cùng audio/config; kiểm tra parity, pin/CPU/latency và ổn định theo mục 2. | C1, C2, U1 / ∥5 |
 | C5 / P3 | be | `K/SileroVad.kt`, `K/RealtimeVad.kt`, `K/VadEventDetector.kt` (mỗi lỗi giao riêng) | Sửa nút thắt đo được, chốt resampler/config đã chọn; chạy lại test, không đổi hợp đồng tùy tiện. Nếu không có nút thắt thì bỏ task tương ứng. | C3, C4 |
-| C6 / P3 | fe | `S/java/com/example/vad/sample/MainActivity.kt`, `S/AndroidManifest.xml` | UI tiếng Việt thể hiện mic/quyền, trạng thái, lỗi và dừng an toàn theo lifecycle; hiển thị thống kê độ trễ rõ nghĩa, dùng API SDK. | B3 / ∥4 |
+| C6 / P3 | fe | `S/java/io/github/pnthang04/vad/sample/MainActivity.kt`, `S/AndroidManifest.xml` | UI tiếng Việt thể hiện mic/quyền, trạng thái, lỗi và dừng an toàn theo lifecycle; hiển thị thống kê độ trễ rõ nghĩa, dùng API SDK. | B3 / ∥4 |
 | C7 / P3 | tester | `ST/RealtimeVadInstrumentedTest.kt`, `T/VadTest.kt` | Test lifecycle app, quyền bị từ chối, lỗi mic, EOF và hysteresis biên; CI xanh trên bản tích hợp cuối. | C5, C6 |
 | C8 / P3 | ai | `docs/evaluation.md` | Khóa ứng viên, chấm test thủ công độc lập trên đúng pipeline Android bằng dữ liệu cục bộ, báo cáo đầy đủ mục 2 và sai số thời gian của nhãn. | C3–C7, U2 |
 | D1 / P4 | be | `android/vad/build.gradle.kts`, `android/vad/src/main/assets/licenses/`, `docs/integration.md` | Đóng gói AAR/version, model, dependency, notice và API/hướng dẫn tích hợp có thể tái lập; host sạch tích hợp Maven và AAR, load offline thành công cả khi bật R8. | P3, A3, U3, U4 / ∥6 |

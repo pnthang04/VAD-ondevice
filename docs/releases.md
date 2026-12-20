@@ -14,7 +14,7 @@ Bản POC cho VAD chạy trên thiết bị, ưu tiên tiếng Việt.
 
 ## v1.1.0-alpha.1 — Android (ứng viên, chưa phát hành)
 
-Phiên bản SDK cấu hình trong mã là `com.example.vad:vad:1.1.0-alpha.1`; app mẫu cấu hình `versionName = 1.1.0-alpha.1`, `versionCode = 2`. Tọa độ Maven hiện là giá trị ví dụ, cần người dùng duyệt trước khi phân phối. Workflow cấu hình artifact CI `vad-maven` và `vad-sample-debug`; việc khai báo artifact không chứng minh workflow đã chạy đạt. Dùng SemVer khi phát hành, tăng phiên bản theo mức tương thích của API.
+Phiên bản SDK cấu hình trong mã là `io.github.pnthang04.vad:vad:1.1.0-alpha.1`; app mẫu cấu hình `versionName = 1.1.0-alpha.1`, `versionCode = 2`. Workflow cấu hình artifact CI `vad-maven` và `vad-sample-debug`; việc khai báo artifact không chứng minh workflow đã chạy đạt. Dùng SemVer khi phát hành, tăng phiên bản theo mức tương thích của API.
 
 ### Thay đổi kể từ POC
 
@@ -40,7 +40,7 @@ Phiên bản SDK cấu hình trong mã là `com.example.vad:vad:1.1.0-alpha.1`; 
 - [ ] Đo CPU, RAM, pin, độ trễ, kích thước và ổn định trên ma trận thiết bị thật với chính bản release.
 - [ ] Tích hợp Maven và AAR vào host sạch, kiểm tra offline, R8 và tài nguyên native theo các ABI mục tiêu.
 - [ ] Rà nguồn gốc model và giấy phép toàn bộ dependency, chọn giấy phép dự án, xác nhận quyền phân phối và chính sách riêng tư.
-- [ ] Chốt package ID, tọa độ Maven, khóa ký APK/AAB, kênh phân phối, hỗ trợ và rollback.
+- [ ] Chốt khóa ký APK/AAB, kênh phân phối, hỗ trợ và rollback.
 - [ ] Hoàn thành pilot, xử lý lỗi chặn sử dụng, người dùng phê duyệt bản phát hành.
 
 Hiện trạng ứng viên chỉ là cấu hình trong mã và workflow; cần bằng chứng CI thành công, kiểm tra artifact và smoke test thiết bị thật trước khi đổi trạng thái. APK debug dùng để thử nghiệm, không phải APK/AAB phát hành. Phân phối Maven, ký APK/AAB và kênh phát hành cần quyết định riêng sau nghiệm thu; không tạo tag hay GitHub Release trong phạm vi này. iOS có lộ trình riêng tại P5.
