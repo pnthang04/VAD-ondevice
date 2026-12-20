@@ -254,3 +254,9 @@ Thiết bị thật vẫn cần đo CPU, pin, PSS dài hạn, thời gian cài v
 - **Trung bình, độ tin cậy CI.** Đặt đối số xuất benchmark trong DSL. Kiểm Package Manager và ghi dung lượng /data trước khi cài, dành 2 GiB cho /data và lưu log Package Manager khi có lỗi. Cổng XML chạy sau bước thực thi thành công để tránh báo thiếu kết quả như một lỗi độc lập khi khâu cài đặt thất bại.
 
 [Job API 35 của run 50596682710](https://github.com/pnthang04/VAD-ondevice/actions/runs/50596682710/job/156122228741) đã đo APK debug đủ ABI 145,88 MiB, release universal 57,38 MiB và release theo ABI 13,07–16,92 MiB (ARM64 14,29 MiB). Đây là số đo cùng run, với APK debug làm mốc. Run đó qua ở API 29/35. Bản sửa API 24 cần một run mới để xác nhận.
+
+## Studio Web
+
+- Runtime ONNX Runtime Web 1.22.0 (MIT), bản WASM một luồng chạy trong Worker. Chỉ lấy bản phát hành tại CI, kiểm SHA-512 trước khi giải nén. Kiểm SHA-256 của model 16 kHz trước khi chép và kèm giấy phép trong bản phát hành.
+- Playwright Core 1.52.0 (Apache-2.0) ghim SHA-512, dùng Chromium do Playwright chỉ định trong CI. CI ghim eSpeak NG 1.51+dfsg-12build1 và FFmpeg 7:6.1.1-3ubuntu5 từ kho Noble có chữ ký và checksum APT để tạo mẫu và ảnh động. GitHub Actions ghim SHA commit đầy đủ, Node ghim 22.16.0. Trình duyệt chỉ dùng tài nguyên cùng nguồn.
+- GitHub Pages triển khai từ push lên main sau khi kiểm thử đạt.

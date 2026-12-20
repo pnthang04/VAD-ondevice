@@ -16,6 +16,7 @@ Claude Code chỉ giao giai đoạn và duyệt báo cáo. **Một sếp** (`gpt
 |---|---|---|
 | `fe` | `android/sample/` | `thang/dev/fe` |
 | `be` | `android/vad/`, `ios/`, CI (không có server, BE là lõi on-device) | `thang/dev/adr`, `thang/dev/ios` |
+| `web` | `web/`, CI Web | `thang/dev/web` |
 | `ai` | `reference/`, `data/`, `docs/` | `thang/dev/ml` |
 | `tester` | file test | theo phần được test |
 | `release` | `docs/releases.md`: phiên bản, ghi chú phát hành, checklist | `main` |
@@ -54,7 +55,7 @@ Claude Code chỉ giao giai đoạn và duyệt báo cáo. **Một sếp** (`gpt
 ## Git
 - Commit theo chuẩn Conventional Commits, viết như một lập trình viên: `type(scope): summary`.
   - `type`: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`.
-  - `scope`: `android`, `ios`, `sample`, `reference`, `eval`, `data`, `spec`, `release`, `agents`.
+  - `scope`: `android`, `ios`, `sample`, `reference`, `eval`, `data`, `spec`, `release`, `agents`, `web`.
   - `summary`: tiếng Anh, thể mệnh lệnh, chữ thường, không dấu chấm cuối, cả dòng tối đa 72 ký tự.
   - Ví dụ: `fix(android): align sample minSdk with vad library`.
 - Chỉ một dòng tiêu đề: không mô tả, **không có `Co-Authored-By`**.
@@ -68,6 +69,7 @@ Claude Code chỉ giao giai đoạn và duyệt báo cáo. **Một sếp** (`gpt
 | `thang/dev/fe` | giao diện app mẫu (`android/sample/`), dựa trên `thang/dev/adr` |
 | `thang/dev/ios` | `ios/`, CI iOS |
 | `thang/dev/ml` | `reference/`, `data/`, `docs/` |
+| `thang/dev/web` | `web/`, CI Web |
 
 - Chỉ gộp vào `main` sau khi test đạt. Riêng file quy định (`AGENTS.md`, `CLAUDE.md`, `docs/agents-lead.md`, `docs/agents-board.md`) commit thẳng vào `main`.
 - Dùng đúng cấu hình git sẵn có của máy, không ghi đè tác giả.

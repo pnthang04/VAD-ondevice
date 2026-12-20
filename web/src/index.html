@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#104c41">
+<title>VAD Studio</title>
+<link rel="manifest" href="./studio.webmanifest">
+<link rel="icon" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="stylesheet" href="./studio.css">
+<script type="module" src="./studio.mjs"></script>
+</head>
+<body>
+<main>
+<header><a class="brand" href="./"><img src="./icon.svg" alt="" width="44" height="44"> VAD Studio</a><div class="actions"><button id="install" hidden>Cài ứng dụng</button><button id="theme" aria-label="Đổi giao diện sáng tối">◐</button></div></header>
+<section class="intro"><div><h1>Studio</h1><p>Phát hiện giọng nói và cắt khoảng lặng.</p></div><span class="privacy">● Âm thanh không rời khỏi máy</span></section>
+<div class="tabs" aria-label="Nguồn âm thanh"><button id="live" aria-pressed="true">Trực tiếp</button><button id="file" aria-pressed="false">Tệp âm thanh</button></div>
+<div class="layout">
+<div class="column">
+<section class="panel monitor">
+<div class="monitor-head"><div><span class="label">TÍN HIỆU GIỌNG NÓI</span><h2 id="state">IM LẶNG</h2><small id="origin" hidden></small></div><output id="probability">—</output></div>
+<div id="file-tools" hidden>
+<div id="drop" class="drop"><button id="pick-button" type="button">Chọn tệp WAV</button><small>Kéo thả WAV PCM 16-bit · tối đa 60 MiB và 15 phút</small><input id="pick" type="file" accept=".wav,audio/wav" hidden></div>
+<div class="actions"><button id="record">Ghi 10 giây</button><button data-sample="studio">Mẫu · Studio</button><button data-sample="morning">Mẫu · Buổi sáng</button></div>
+<small>Mẫu tiếng Việt tổng hợp bằng eSpeak NG. <a href="./credits.txt">Nguồn và giấy phép</a></small>
+</div>
+<canvas id="plot" role="img" aria-label="Dạng sóng, xác suất giọng nói và hai ngưỡng"></canvas>
+<div class="legend"><span class="wave">Dạng sóng</span><span class="prob">Xác suất</span><span class="begin">Bắt đầu</span><span class="end">Kết thúc</span></div>
+<div class="stats"><div><small>Đã phân tích</small><strong id="duration">0,00 s</strong></div><div><small>Thời gian nói</small><strong id="speech">0,00 s</strong></div><div><small>Frame gần nhất</small><strong id="frame">—</strong></div></div>
+<div id="live-tools" class="actions"><button id="mic" class="primary">Bật mic</button><button data-sample="studio">Thử tín hiệu mẫu</button></div>
+<div class="actions status"><p id="notice" role="status">Sẵn sàng phân tích.</p><button id="cancel" hidden>Hủy phân tích</button></div><p id="update" role="status" hidden>Có bản Studio mới. Đóng tất cả tab và cửa sổ Studio rồi mở lại để cập nhật.</p>
+</section>
+<section class="panel results"><h2>Đoạn nói</h2><div id="segments"></div><div id="segment-pages" class="actions" hidden><button id="segment-prev">Trang trước</button><span id="segment-page" aria-live="polite"></span><button id="segment-next">Trang sau</button></div><p id="empty">Các đoạn nói sẽ hiện ở đây.</p></section>
+</div>
+<div class="column">
+<section class="panel exports"><h2>Cắt khoảng lặng</h2><p id="saved">Phân tích âm thanh để nghe thử và xuất kết quả.</p>
+<div class="actions"><button id="original" disabled>Nghe bản gốc</button><button id="cut" disabled>Nghe bản đã cắt</button></div>
+<audio id="player" controls hidden></audio>
+<div class="actions"><button id="wav" disabled>Xuất WAV</button><button id="json" disabled>Xuất JSON</button><button id="srt" disabled>Xuất SRT</button></div></section>
+<section class="panel sensitivity"><h2>Độ nhạy</h2><label for="preset">Cấu hình</label><select id="preset"><option value="default">Tiêu chuẩn</option><option value="sensitive">Nhạy</option><option value="strict">Chặt</option><option value="custom">Tùy chỉnh</option></select>
+<label for="start">Ngưỡng bắt đầu <output id="start-value"></output></label><input id="start" type="range" min="0" max="1" step=".01" value=".50">
+<label for="end">Ngưỡng kết thúc <output id="end-value"></output></label><input id="end" type="range" min="0" max="1" step=".01" value=".35"></section>
+
+<section class="panel performance"><h2>Hiệu năng</h2><dl><dt>Nạp mô hình</dt><dd id="load">—</dd><dt>p50 / p95 mỗi frame</dt><dd id="percentiles">—</dd><dt>Hệ số thời gian thực của suy luận</dt><dd id="rtf">—</dd><dt>Dung lượng mô hình</dt><dd id="bytes">—</dd></dl></section>
+</div>
+</div>
+<footer>VAD phát hiện cả giọng người bên cạnh. Trên tập ViYT-Diar, cấu hình mặc định báo nhầm 63,12% số frame gán nhãn không có giọng mục tiêu. <a href="https://github.com/pnthang04/VAD-ondevice/blob/main/docs/evaluation.md">Kết quả đánh giá</a> · <a href="./licenses/">Giấy phép</a></footer>
+</main>
+</body>
+</html>
+

@@ -1,0 +1,7 @@
+Studio và Buổi sáng
+Câu thoại gốc của dự án VAD-ondevice. Giọng tiếng Việt tổng hợp bằng eSpeak NG.
+Các câu thoại và bản âm thanh tổng hợp do dự án tạo được cung cấp theo CC0 1.0.
+https://creativecommons.org/publicdomain/zero/1.0/
+eSpeak NG (GPL-3.0-or-later): https://github.com/espeak-ng/espeak-ng
+Các clip được tạo tại CI từ web/generate.py.
+

@@ -70,3 +70,9 @@ flowchart LR
 ```
 
 **ĐÃ CÓ:** mã reference Python, công cụ tạo vector, lõi và app mẫu Android; CI Android được định hướng trong quy trình dự án. **DỰ KIẾN (nét đứt):** triển khai iOS và CI iOS theo roadmap; xây dựng bộ dữ liệu tiếng Việt có nhãn để đánh giá.
+
+## Web Studio
+
+`getUserMedia` cấp mẫu cho AudioWorklet. Web Worker chuẩn hóa PCM16, hạ mẫu bằng FIR, gom frame và chạy ONNX Runtime Web WASM. Luồng giao diện xử lý hysteresis, vẽ đồ thị và xuất tệp. Studio kiểm cấu trúc và thời lượng WAV trước khi phân tích, đọc từng khối PCM và trộn mono riêng cho Worker. Bản gốc phát từ Blob nguồn. Bản cắt ghép các lát PCM theo mốc đoạn và giữ kênh nguồn.
+
+Service worker lưu tài nguyên cùng nguồn theo hash nội dung, gồm model, WASM, icon, mẫu và giấy phép. URL tài nguyên thực thi chứa hash bản build. Service worker kiểm toàn vẹn từng tài nguyên khi lưu. Bản cập nhật chờ mọi tab do bản cũ điều khiển đóng rồi mới kích hoạt và dọn cache cũ. GitHub Pages phân phối bản tĩnh sau khi kiểm thử trên main. CI Web kiểm tra parity với vector tham chiếu, mic giả, từ chối quyền và chế độ offline trong Chromium, đồng thời tạo ảnh và video từ giọng tổng hợp.

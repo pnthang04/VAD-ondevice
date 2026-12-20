@@ -1,6 +1,9 @@
 # docs/spec.md — hợp đồng kỹ thuật VAD
 
 ## Changelog
+
+- Web Studio giới hạn thời gian chờ khi mở mic và gọi Worker, cho phép hủy phân tích tệp. Khi không có đoạn nói, vẫn xuất được JSON với danh sách đoạn rỗng và SRT rỗng để các bước xử lý sau nhận đủ tệp đầu ra.
+- Web Studio áp dụng cùng hợp đồng model 16 kHz, FIR, frame, hysteresis và EOF trên trình duyệt.
 - Đổi package API Android thành `io.github.pnthang04.vad` trước bản phát hành công khai đầu tiên.
 - v0.1 — bản nháp ban đầu (M0).
 - v0.2 — thống nhất so sánh hysteresis ở float32 và quy định kết thúc stream để các nền tảng xử lý nhất quán tại ngưỡng và frame cuối.
@@ -77,3 +80,12 @@ Chữ ký cụ thể cho từng ngôn ngữ do task Android/iOS quyết định,
 ## Test vector
 - Thư mục `testvectors/`: file WAV 16 kHz mono + file JSON gồm xác suất từng frame và các sự kiện mong đợi.
 - Sinh bởi `reference/` (Python). Mọi nền tảng phải pass.
+
+## Web Studio
+
+- Web Worker dùng model 16 kHz đã kiểm SHA-256, giữ state và context riêng theo phiên. AudioWorklet lấy mẫu mic và trộn kênh về mono. Đầu vào FIR dùng PCM16 chuẩn hóa như Android.
+- Khi ngừng thu bình thường, hoàn thành chu kỳ FIR và đệm frame cuối. Khi mất mic, chuyển tab xuống nền hoặc tràn hàng đợi, giải phóng mic, bỏ dữ liệu đang chờ và đặt lại trạng thái trước phiên sau.
+- Khi đổi ngưỡng, tính lại đoạn từ xác suất đã lưu. Mốc đoạn lùi về đầu chuỗi frame đủ điều kiện. Mốc sự kiện là frame xác nhận. Khi EOF, đoạn đang mở kết thúc tại mẫu hợp lệ cuối cùng.
+
+- Tệp WAV RIFF PCM 16-bit mono hoặc stereo, 16–192 kHz, tối đa 60 MiB và 15 phút. Kiểm trước khi đọc khối PCM. Phát bản gốc và xuất WAV cắt giữ nguyên số kênh và tần số lấy mẫu.
+- Mở mic và chuẩn bị thu có thời hạn 20 giây. Worker có thời hạn lần lượt 15, 10 và 5 giây cho khởi tạo, xử lý khối và kết thúc. Hết hạn hoặc hủy phiên sẽ bỏ kết quả dở dang, giải phóng mic nếu đang thu và cho phép bắt đầu lại. JSON của phiên đã hoàn tất luôn xuất được, kể cả khi `segments` là mảng rỗng.
