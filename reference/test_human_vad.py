@@ -3,6 +3,7 @@ import json
 import numpy as np
 import pytest
 
+import fetch_human_vad
 from evaluate_human_vad import collar_mask, merge_segments, read_intervals
 from fetch_human_vad import INDIC, REVISIONS, row_payload
 
@@ -75,3 +76,20 @@ def test_indic_standalone_non_speech_tags():
     labels = json.loads(payload)
     assert labels["segments"] == [[1, 2], [2, 3], [3, 4]]
     assert labels["excluded_non_speech_segments"] == 1
+
+
+def test_failed_downloads_are_retried_and_lasting_failures_are_reported(monkeypatch, tmp_path):
+    calls = []
+
+    def fetch(entry, root):
+        calls.append(entry["name"])
+        if entry["name"] == "gone" or (entry["name"] == "flaky" and calls.count("flaky") < 3):
+            raise OSError("connection reset")
+        return entry
+
+    monkeypatch.setattr(fetch_human_vad, "fetch_record", fetch)
+    entries = [{"name": name} for name in ("good", "flaky", "gone")]
+    successful, failures = fetch_human_vad.fetch_all(entries, tmp_path, attempts=4, wait=0)
+    assert [entry["name"] for entry in successful] == ["good", "flaky"]
+    assert failures == ["gone"]
+    assert (calls.count("good"), calls.count("flaky"), calls.count("gone")) == (1, 3, 4)

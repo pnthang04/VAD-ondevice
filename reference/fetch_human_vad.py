@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from urllib.parse import urlencode, urlparse
@@ -120,6 +121,28 @@ def fetch_record(entry, root):
     return entry
 
 
+def fetch_all(entries, root, attempts=5, wait=15):
+    """Fetch every record, retrying failures. Each attempt still checks size and SHA-256."""
+    successful, pending = [], list(entries)
+    for attempt in range(attempts):
+        if attempt:
+            time.sleep(wait * 2 ** (attempt - 1))
+        failed = []
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            jobs = [(entry, pool.submit(fetch_record, entry, root)) for entry in pending]
+            for entry, job in jobs:
+                try:
+                    successful.append(job.result())
+                except Exception as exc:
+                    failed.append(entry)
+                    code = getattr(exc, "code", "")
+                    print(f'{entry["name"]}: attempt {attempt + 1}: {type(exc).__name__} {code}', flush=True)
+        pending = failed
+        if not pending:
+            break
+    return successful, [entry["name"] for entry in pending]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
@@ -128,17 +151,7 @@ def main():
     entries = json.loads(args.manifest.read_text(encoding="utf-8"))
     if sum(e["audio"]["size"] + sum(l["size"] for l in e["labels"]) for e in entries) > BUDGET:
         raise ValueError("Selection exceeds download budget")
-    successful = []
-    failures = []
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        jobs = [(entry, pool.submit(fetch_record, entry, args.root))
-                for entry in entries]
-        for entry, job in jobs:
-            try:
-                successful.append(job.result())
-            except Exception as exc:
-                failures.append(entry["name"])
-                print(f'{entry["name"]}: {type(exc).__name__}', flush=True)
+    successful, failures = fetch_all(entries, args.root)
     print(f"Verified {len(successful)}/{len(entries)} recordings; failures: {failures}")
     if failures:
         raise SystemExit(1)
