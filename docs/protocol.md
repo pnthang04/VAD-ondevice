@@ -82,3 +82,4 @@ Kết quả trên tập phát triển, cũng là tập dùng để chọn ứng 
 
 - 24/12/2026: bản đầu.
 - 24/12/2026, trước khi chạy test: khóa ứng viên. Điều kiện 5 ghi lại theo số byte vì tệp Silero đang dùng nặng 1.250.150 byte, tức 1,25 MB khi làm tròn.
+- 24/12/2026: lượt chạy test đầu tiên ([51522196629](https://github.com/pnthang04/VAD-ondevice/actions/runs/51522196629)) dừng ở bước tải video, trước mọi bước chấm điểm, nên chưa có kết quả nào. Thêm thử lại khi tải rồi chạy lại với đúng ứng viên và ngưỡng đã khóa.
