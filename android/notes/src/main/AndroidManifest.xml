@@ -21,6 +21,7 @@
         <activity
             android:name=".NoteActivity"
             android:exported="false"
+            android:label="@string/note"
             android:parentActivityName=".NotesActivity"
             android:windowSoftInputMode="stateHidden|adjustResize" />
         <provider android:name="ai.onnxruntime.TelemetryInitializer" tools:node="remove" tools:ignore="MissingClass" />

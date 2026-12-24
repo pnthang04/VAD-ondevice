@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Ghi chú giọng nói</string>
+    <string name="note">Ghi chú</string>
     <string name="empty">Chưa có ghi chú nào.\n\nBấm nút bên dưới rồi nói, ứng dụng sẽ viết lại thành chữ. Mọi thứ chạy trên máy này và không cần mạng.</string>
     <string name="create">Ghi chú mới</string>
     <string name="writing">Đang viết…</string>
