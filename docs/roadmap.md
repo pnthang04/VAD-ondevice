@@ -9,6 +9,17 @@
 | 3. Giảm báo nhầm | Cấu hình `PRECISE`, báo nhầm trên ViYT-Diar từ 56,6% xuống 29,3% | Mục tiêu ≤ 15% trên tập điện thoại |
 | 4. Phân phối | Kho Maven công khai, so sánh với TEN VAD và WebRTC | npm, trang model, bài kỹ thuật |
 
+## Đang làm: nghe tốt hơn trong nền ồn
+
+Rà nhãn và đo lại ngày 24/12/2026 cho thấy Silero gần như không báo nhầm vì tiếng ồn hay nhạc, nhưng bỏ sót tới 18% lời nói khi nhạc to bằng giọng. Vì vậy hướng chính chuyển từ giảm báo nhầm sang **giảm bỏ sót khi nền ồn**.
+
+1. [Giao thức đánh giá](protocol.md) đã khóa: 80 video tiếng Việt chưa dùng, ngưỡng đạt đặt trước khi huấn luyện.
+2. [Tinh chỉnh Silero](../reference/finetune.py): model gốc nghe bản sạch để làm đáp án, bản sao học trả lời giống vậy khi có ồn hoặc nhạc. Giữ nguyên cấu trúc, kích thước và giao diện ONNX.
+3. Chạy tập test một lần. Đạt thì phát hành model mới, không đạt thì giữ Silero và công bố kết quả.
+4. Đo tác dụng với một bộ nhận dạng tiếng Việt, rồi đo trên điện thoại thật.
+
+PyTorch và `onnx` chỉ dùng trên CI để huấn luyện, không nằm trong SDK, app hay bản web.
+
 ## Kế hoạch bốn đợt
 
 Các điều kiện dưới đây là tiêu chí nghiệm thu dự kiến. Đợt 1 phát hành bản thử nghiệm để lấy phản hồi tích hợp. Chất lượng phát hiện lượt nói và mức báo nhầm được nghiệm thu ở đợt 2–3 trước khi mở rộng phân phối ở đợt 4.

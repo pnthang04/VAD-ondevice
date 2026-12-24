@@ -40,6 +40,19 @@ data/.venv/Scripts/python.exe -B -m pytest reference -q --basetemp data/pytest-h
 | [AISHELL-4](https://openslr.org/111/) | CC BY-SA 4.0, tiếng Quan thoại, có nhãn speech theo người nói. Archive test 5,2 GB vượt giới hạn, chưa xác minh được nguồn tải từng file kèm nhãn người kiểm. |
 | [Multi-Talker-SD](https://huggingface.co/datasets/yihao005/Multi-Talker-SD), [multilingual-diarization-test](https://huggingface.co/datasets/misterkuka/multilingual-diarization-test) | Nhãn RTTM từ cách ghép hội thoại tổng hợp Anh/Quan thoại hoặc các ngôn ngữ châu Âu, chưa có biên được người nghe kiểm chứng. |
 
+## Tiếng ồn, nhạc và tập test đã khóa (24/12/2026)
+
+| Nguồn | Dùng để | Giấy phép | Cách tải |
+|---|---|---|---|
+| [MUSAN](https://www.openslr.org/17/), tiếng ồn và nhạc không lời | Trộn nền, đếm báo nhầm, huấn luyện | Theo từng tệp: phạm vi công cộng hoặc Creative Commons, ghi trong `LICENSE` của bộ dữ liệu | `reference/fetch_nonspeech.py` |
+| 80 video còn lại của ViYT-Diar | Test, chỉ chạy một lần | Apache-2.0 theo trang dữ liệu | `reference/vi_test_manifest.json` |
+| FLEURS `vi_vn`, phần train | Huấn luyện | CC BY 4.0 | `reference/finetune.py` |
+| [Zipformer tiếng Việt](https://huggingface.co/zzasdf/viet_iter3_pseudo_label) | Kiểm nhãn, không nằm trong sản phẩm | Apache-2.0 | `reference/audit_labels.py` |
+
+- Mỗi bài nhạc chỉ giữ 60 giây ở giữa. Nhạc có lời bị loại vì hát không rõ là nói hay không nói.
+- MUSAN chia thành `train`, `dev`, `test` theo nghệ sĩ hoặc cụm tệp ồn, nên một nguồn chỉ nằm trong một phần.
+- **Lỗi nhãn đã phát hiện:** `vi_026`, `vi_050`, `vi_067` có 57,4, 43,1 và 28,4 giây đầu là lời dẫn nhưng không được gán nhãn. Khoảng bỏ qua nằm trong [vi_label_mask.json](../reference/vi_label_mask.json).
+
 ## Công cụ kiểm tra và sửa nhãn offline
 
 Mở [reference/label_editor.html](../reference/label_editor.html) trực tiếp bằng trình duyệt. Công cụ dùng WAV mono 16 kHz PCM16 hoặc float32, xử lý dạng sóng và phát âm thanh bằng API trình duyệt, không tải thư viện hoặc gửi dữ liệu qua mạng.
