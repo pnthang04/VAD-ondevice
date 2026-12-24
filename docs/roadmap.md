@@ -20,7 +20,7 @@ Rà nhãn và đo lại ngày 24/12/2026 cho thấy Silero gần như không bá
 Việc tiếp theo:
 
 1. Đo trên điện thoại thật bằng màn hình **Kiểm tra máy** của app mẫu, ít nhất ba máy.
-2. App ghi chú giọng nói ngoại tuyến dùng SDK, để thử trong tình huống thật.
+2. Cho người thật dùng [app ghi chú giọng nói](../android/notes/README.md), ghi lại lỗi và câu bị viết sai. App đã chạy được trên emulator.
 3. Thu tập giọng nói bằng điện thoại. Đây cũng là tập test mới nếu sau này huấn luyện tiếp.
 
 PyTorch và `onnx` chỉ dùng trên CI hoặc Colab để huấn luyện, không nằm trong SDK, app hay bản web.
