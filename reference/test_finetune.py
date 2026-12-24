@@ -29,6 +29,8 @@ def test_export_keeps_interface_and_size(tmp_path):
     pcm = (np.random.default_rng(5).standard_normal(16384) * 3000).astype(np.int16)
     before, after = compare.Silero().scores(pcm), Candidate(path).scores(pcm)
     assert (after > before).all()
+    finetune.export(model, path, blend=0)
+    np.testing.assert_array_equal(Candidate(path).scores(pcm), before)
 
 
 def test_mixer_separates_speech_from_background():
@@ -39,3 +41,14 @@ def test_mixer_separates_speech_from_background():
     assert clean.shape == mixed.shape == (32, finetune.SAMPLES)
     assert mixed.abs().max() <= 1.0001
     assert (clean.abs().amax(dim=1) == 0).any() and (clean.abs().amax(dim=1) > 0).any()
+
+
+def test_excerpts_are_spread_and_skip_silence(tmp_path):
+    import wave
+    for name, level in (("a", 3000), ("b", 0), ("c", 3000)):
+        with wave.open(str(tmp_path / f"{name}.wav"), "wb") as audio:
+            audio.setparams((1, 2, 16000, 0, "NONE", ""))
+            audio.writeframes(np.full(16000 * 101, level, "<i2").tobytes())
+    pieces = finetune.excerpts(tmp_path, 15)
+    assert len(pieces) == 10
+    assert all(len(piece) == 160000 for piece in pieces)

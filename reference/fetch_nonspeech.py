@@ -1,5 +1,7 @@
 """Download recordings without speech and split them by source, for false alarm measurements.
 
+--kind speech instead fetches the public-domain speech of the same corpus, used only for training.
+
 MUSAN (https://www.openslr.org/17/) provides the audio. Each file keeps its own licence, listed in the
 LICENSE files of the corpus. Music marked as containing vocals is left out, because singing is neither
 clearly speech nor clearly non-speech. Whole artists, or blocks of ten consecutive noise files, stay in
@@ -133,11 +135,31 @@ def fetch_music(items):
     raise ValueError(f"{len(wanted)} music files are missing from the archive")
 
 
+def fetch_speech(folder, seconds=480):
+    """The middle eight minutes of every LibriVox and US government recording (public domain)."""
+    folder.mkdir(parents=True, exist_ok=True)
+    count = 0
+    with tarfile.open(fileobj=io.BufferedReader(Resumable(ARCHIVE), 1 << 20), mode="r|gz") as archive:
+        for member in archive:
+            if "/speech/" not in member.name or not member.name.endswith(".wav"):
+                continue
+            with wave.open(io.BytesIO(archive.extractfile(member).read())) as source:
+                keep = min(source.getnframes(), seconds * RATE)
+                source.setpos((source.getnframes() - keep) // 2)
+                with wave.open(str(folder / Path(member.name).name), "wb") as output:
+                    output.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+                    output.writeframes(source.readframes(keep))
+            count += 1
+    print(count, "speech recordings")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--kind", choices=("noise", "music"), required=True)
+    parser.add_argument("--kind", choices=("noise", "music", "speech"), required=True)
     parser.add_argument("--splits", nargs="+", default=["dev", "test", "train"])
     args = parser.parse_args()
+    if args.kind == "speech":
+        return fetch_speech(DATA.parent / "speech")
     if args.kind == "noise":
         with ThreadPoolExecutor(8) as pool:
             rows = list(pool.map(fetch_noise, [i for i in noise_items() if i["split"] in args.splits]))

@@ -3,14 +3,17 @@
 The original model listens to clean speech and provides the targets. A copy listens to the same speech
 mixed with noise or music and learns to give the same answers, so no manual labels are needed. Only the
 trained weights are written back into the original ONNX graph, which keeps its size, speed and interface.
-Development and test recordings of docs/protocol.md are never read here. Requires PyTorch.
+Blending the trained weights with the original ones keeps the clean-speech behaviour that fine-tuning
+partly forgets. Development and test recordings of docs/protocol.md are never read here. Requires PyTorch.
 """
 import argparse
 import json
 import tarfile
+import threading
 import time
 import wave
 from pathlib import Path
+from queue import Queue
 
 import numpy as np
 import onnx
@@ -80,13 +83,21 @@ def load(path=MODEL):
                 for t in graph.initializer})
 
 
-def export(model, path):
+def export(model, path, blend=1.0, threshold=0.5):
+    """Write the model. blend is the share of trained weights, the rest comes from the original.
+
+    threshold is the operating point found on development data. The output is shifted so that it becomes
+    0.5, which lets the presets of the SDK stay as they are.
+    """
     document = onnx.load(str(MODEL))
     trained = {"16k/" + name: value.detach().cpu().numpy() for name, value in model.named_weights()}
     for tensor in document.graph.initializer:
         if tensor.name in trained:
-            value = trained.pop(tensor.name)
-            assert list(value.shape) == list(tensor.dims)
+            value, original = trained.pop(tensor.name), numpy_helper.to_array(tensor)
+            assert value.shape == original.shape
+            value = (blend * value + (1 - blend) * original).astype(original.dtype)
+            if tensor.name.endswith("decoder.decoder.2.bias"):
+                value = value - np.float32(np.log(threshold / (1 - threshold)))
             tensor.CopyFrom(numpy_helper.from_array(value, tensor.name))
     assert not trained
     onnx.checker.check_model(document)
@@ -99,8 +110,11 @@ def read_pcm(source):
         return np.frombuffer(audio.readframes(audio.getnframes()), "<i2")
 
 
-def speech():
-    """FLEURS vi_vn training utterances (CC BY 4.0), read sentences by many speakers."""
+def speech(extra=None):
+    """FLEURS vi_vn training utterances (CC BY 4.0), read sentences by many speakers.
+
+    extra is a folder of longer 16 kHz recordings, cut into ten-second pieces.
+    """
     archive = ROOT / "public" / "fleurs" / "vi_train.tar.gz"
     download(FLEURS, archive, FLEURS_SIZE, FLEURS_SHA256)
     clips = []
@@ -112,7 +126,25 @@ def speech():
                 peak = np.abs(audio).max()
                 if peak > 0.01:
                     clips.append((audio / peak * 32000).astype(np.int16))
+    if extra:
+        clips += excerpts(extra, len(clips) // 2)
     return clips
+
+
+def excerpts(folder, count):
+    """Ten-second pieces spread evenly over a folder. Vietnamese must stay the majority of the speech."""
+    places = []
+    for path in sorted(folder.glob("*.wav")):
+        with wave.open(str(path)) as audio:
+            places += [(path, start) for start in range(0, audio.getnframes() - 10 * RATE, 10 * RATE)]
+    pieces, current = [], None
+    for path, start in places[::max(1, len(places) // count)]:
+        if path != current:
+            pcm, current = read_pcm(str(path)), path
+        piece = pcm[start:start + 10 * RATE].copy()
+        if np.abs(piece).max() > 300:
+            pieces.append(piece)
+    return pieces
 
 
 def backgrounds():
@@ -174,6 +206,22 @@ class Mixer:
         return torch.from_numpy(clean), torch.from_numpy(mixed / scale)
 
 
+def batches(clips, sounds, size, seed, workers):
+    """Mix ahead of time in threads. Batches keep a fixed order, so a seed gives the same data."""
+    queues = [Queue(maxsize=4) for _ in range(workers)]
+
+    def fill(index):
+        mixer = Mixer(clips, sounds, np.random.default_rng([seed, index]))
+        while True:
+            queues[index].put(mixer.batch(size))
+
+    for index in range(workers):
+        threading.Thread(target=fill, args=(index,), daemon=True).start()
+    while True:
+        for queue in queues:
+            yield queue.get()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--layers", choices=("decoder", "all"), default="all")
@@ -182,24 +230,31 @@ def main():
     parser.add_argument("--rate", type=float, default=5e-4)
     parser.add_argument("--minutes", type=float, default=240, help="stop early after this much training time")
     parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
+    parser.add_argument("--workers", type=int, default=2)
+    parser.add_argument("--extra-speech", type=Path, help="folder with additional 16 kHz speech recordings")
+    parser.add_argument("--blend", type=float, nargs="+", default=[1.0],
+                        help="share of trained weights; one file per value")
+    parser.add_argument("--threshold", type=float, default=0.5, help="output that should become 0.5")
+    parser.add_argument("--output", type=Path, required=True, help="folder for the candidates")
     args = parser.parse_args()
     torch.manual_seed(args.seed)
-    teacher, student = load().eval(), load()
+    teacher, student = load().eval().to(args.device), load().to(args.device)
     if args.layers == "decoder":
         student.convolutions.requires_grad_(False)
     trainable = [p for p in student.parameters() if p.requires_grad]
     optimizer = torch.optim.AdamW(trainable, args.rate, weight_decay=1e-4)
     schedule = torch.optim.lr_scheduler.OneCycleLR(optimizer, args.rate, total_steps=args.steps, pct_start=0.05)
-    mixer = Mixer(speech(), backgrounds(), np.random.default_rng(args.seed))
-    print(f"{len(mixer.clips)} utterances, {sum(map(len, mixer.sounds.values()))} backgrounds, "
+    clips, sounds = speech(args.extra_speech), backgrounds()
+    examples = batches(clips, sounds, args.batch, args.seed, args.workers)
+    print(f"{len(clips)} utterances, {sum(map(len, sounds.values()))} backgrounds, {args.device}, "
           f"{sum(p.numel() for p in trainable)} trainable parameters", flush=True)
     # An average of recent weights is less sensitive to the last few batches.
     average = torch.optim.swa_utils.AveragedModel(
         student, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(0.998))
     started, losses = time.time(), []
     for step in range(1, args.steps + 1):
-        clean, mixed = mixer.batch(args.batch)
+        clean, mixed = (part.to(args.device) for part in next(examples))
         with torch.no_grad():
             target = torch.sigmoid(teacher(clean))
         loss = nn.functional.binary_cross_entropy_with_logits(student(mixed), target)
@@ -216,8 +271,9 @@ def main():
         if time.time() - started > args.minutes * 60:
             print("time limit reached", flush=True)
             break
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    export(average.module, args.output)
+    args.output.mkdir(parents=True, exist_ok=True)
+    for blend in args.blend:
+        export(average.module, args.output / f"blend-{round(blend * 100)}.onnx", blend, args.threshold)
 
 
 if __name__ == "__main__":

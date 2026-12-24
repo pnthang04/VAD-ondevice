@@ -2,11 +2,6 @@ name: Train
 
 on:
   workflow_dispatch:
-  push:
-    branches: [thang/dev/ml]
-    paths:
-      - reference/finetune.py
-      - .github/workflows/train.yml
 
 permissions:
   contents: read
@@ -45,10 +40,6 @@ jobs:
     needs: data
     runs-on: ubuntu-24.04
     timeout-minutes: 330
-    strategy:
-      fail-fast: false
-      matrix:
-        layers: [decoder, all]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -69,26 +60,20 @@ jobs:
         run: python -m pytest reference/test_finetune.py -q
       - name: Fetch development recordings
         run: python reference/fetch_human_vad.py
+      # The recipe of the locked candidate. It was trained on a GPU, so a CPU run gives close, not equal, weights.
       - name: Train
         run: |
-          set -o pipefail
-          python -u reference/finetune.py --layers ${{ matrix.layers }} --minutes 200 \
-            --output candidates/${{ matrix.layers }}.onnx 2>&1 | tee train.log
+          python -u reference/finetune.py --layers all --steps 6000 --batch 64 --rate 1e-3 --seed 1 \
+            --minutes 280 --blend 0.4 --threshold 0.442 --output candidates
       - name: Score on the development split
-        run: |
-          set -o pipefail
-          python reference/noisy_eval.py --split dev --candidate ${{ matrix.layers }} candidates/${{ matrix.layers }}.onnx \
-            --output candidates/${{ matrix.layers }}.json 2>&1 | tee score.log
-          echo "::notice title=train-${{ matrix.layers }}::$(tail -1 train.log) $(grep -E '^(silero|decoder|all)' score.log | tr '\n' ' ')"
-      - if: failure()
-        run: echo "::error::$(tail -5 train.log score.log 2>/dev/null | tr '\n' ' ')"
+        run: python reference/noisy_eval.py --split dev --candidate trained candidates/blend-40.onnx --output candidates/dev.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: candidate-${{ matrix.layers }}
+          name: candidate
           path: candidates
           if-no-files-found: error
 
-  # Artifacts need a signed-in download, so both candidates are also kept on a scratch branch.
+  # Artifacts need a signed-in download, so the candidate is also kept on a scratch branch.
   keep:
     needs: train
     runs-on: ubuntu-24.04
@@ -99,8 +84,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          pattern: candidate-*
-          merge-multiple: true
+          name: candidate
           path: candidates
       - run: |
           git switch --orphan "candidates-$GITHUB_RUN_ID"
