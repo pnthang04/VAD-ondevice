@@ -50,12 +50,13 @@ jobs:
 
           version = gradle_version('android/vad/build.gradle.kts', 'version')
           app_version = gradle_version('android/sample/build.gradle.kts', 'versionName')
+          notes_version = gradle_version('android/notes/build.gradle.kts', 'versionName')
           match = re.fullmatch(
               r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
               r'(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?'
               r'(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?', version)
-          if not match or version != app_version:
-              raise SystemExit(f'Invalid or mismatched Gradle versions: {version}, {app_version}')
+          if not match or {app_version, notes_version} != {version}:
+              raise SystemExit(f'Invalid or mismatched Gradle versions: {version}, {app_version}, {notes_version}')
           prerelease = match.group(4)
           if prerelease and any(part.isdigit() and len(part) > 1 and part.startswith('0')
                                 for part in prerelease.split('.')):
