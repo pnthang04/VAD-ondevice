@@ -1,0 +1,67 @@
+<div align="center">
+<img src="web/src/icon.svg" width="72" alt="">
+
+# VAD on-device
+
+**Know when the user is speaking, right on the phone and in the browser.**<br>
+Vietnamese first. Works offline, and audio never leaves the device.
+
+[**Try it in the browser**](https://pnthang04.github.io/VAD-ondevice/) · [Download the APK](https://github.com/pnthang04/VAD-ondevice/releases) · [Benchmarks](docs/benchmarks.md) · [Tiếng Việt](README.md)
+
+<a href="https://pnthang04.github.io/VAD-ondevice/"><img src="https://raw.githubusercontent.com/pnthang04/VAD-ondevice/ci/demo-assets/docs/images/web-demo.gif" width="760" alt="VAD Studio analysing speech in the browser"></a>
+</div>
+
+## What is included
+
+- **Android SDK.** Kotlin, API 24+. Captures the microphone or accepts PCM, and returns probabilities, events and complete utterances ready for speech recognition.
+- **VAD Studio.** An installable offline web app that trims silence and exports WAV, JSON and SRT.
+- **Reproducible evaluation.** Scored on human labels against TEN VAD and WebRTC, and re-run in CI.
+- **Automated releases.** Every tag is tested on Android 7, 10 and 15 before the AAR, APKs, checksums and Maven repository are published.
+
+## Quick start
+
+```kotlin
+// settings.gradle.kts, inside dependencyResolutionManagement.repositories
+maven("https://pnthang04.github.io/VAD-ondevice/maven")
+
+// app/build.gradle.kts
+implementation("io.github.pnthang04.vad:vad:1.2.0-alpha.1")
+```
+
+```kotlin
+val vad = RealtimeVad(context, object : VadUtteranceListener {
+    override fun onUtterance(utterance: Utterance) {
+        recognizer.transcribe(utterance.samples) // mono, 16 kHz, padded on both sides
+    }
+    override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long) = Unit
+    override fun onError(error: Throwable) = Unit
+    override fun onStopped() = Unit
+}, VadConfig.DEFAULT)
+
+vad.start() // after RECORD_AUDIO is granted
+```
+
+Callbacks run on SDK worker threads and must return quickly, so hand recognition to another thread.
+
+## Results
+
+Vietnamese, 20 ViYT-Diar videos with human labels, threshold 0.5 without smoothing:
+
+| Detector | F1 | False alarms | ROC AUC |
+|---|---:|---:|---:|
+| **This project (Silero, 16 kHz)** | **93.7%** | **31.3%** | **0.921** |
+| TEN VAD | 92.7% | 43.8% | 0.908 |
+| WebRTC, mode 3 | 89.7% | 58.8% | n/a |
+
+Confidence intervals overlap because the set is small. The `PRECISE` preset was selected without any Vietnamese data and lowers false alarms on this set from 63.0% to 38.6%, while misses rise from 1.6% to 6.1%. See [benchmarks](docs/benchmarks.md) for the method, intervals and other languages (in Vietnamese).
+
+## Limitations
+
+- Not measured on a physical phone yet. Android tests run on emulators, so there are no latency, battery or CPU figures for real devices.
+- The model is the pretrained Silero VAD. This project optimizes, packages and evaluates it, and does not train a new one.
+- It cannot tell the user from another nearby speaker, and false alarms remain significant in videos with music or background sound.
+- The APK is signed with a test key. The iOS package is unverified.
+
+## License
+
+[MIT](LICENSE). Silero VAD and ONNX Runtime are MIT licensed by their authors. See the [third-party notices](docs/third-party-licenses.md).
