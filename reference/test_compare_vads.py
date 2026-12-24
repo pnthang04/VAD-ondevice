@@ -53,5 +53,11 @@ def test_utterance_coverage_counts_speech_outside_the_delivered_audio():
     assert result["speech_lost"] == pytest.approx(2 / 12, abs=0.02)
 
 
+def test_mislabelled_video_only_counts_towards_the_published_labels():
+    assert compare.groups("viyt", "vi_050") == [compare.ORIGINAL]
+    assert compare.groups("viyt", "vi_000") == ["viyt", compare.ORIGINAL]
+    assert compare.groups("ami", "vi_050") == ["ami"]
+
+
 def test_default_preset_is_part_of_the_search():
     assert compare.DEFAULT in compare.configurations()

@@ -26,6 +26,10 @@ SEED = 20261224
 REPLICATES = 1000
 DEV = ("indic", "vox", "ami")
 TEST = "viyt"
+# The published labels start at 43.1 s, but the video opens with clear narration. An independent speech
+# recognizer transcribes it as fluent Vietnamese, so scoring it would count correct detections as errors.
+MISLABELLED = {"vi_050"}
+ORIGINAL = "viyt-as-published"
 # start threshold, end threshold, speech frames, silence frames
 DEFAULT = (0.5, 0.35, 3, 10)
 STARTS = (0.5, 0.6, 0.7, 0.8, 0.9)
@@ -163,6 +167,13 @@ def recordings():
         yield group, path.stem, pcm, grid_labels(segments, len(pcm))
 
 
+def groups(group, name):
+    """Datasets that a recording counts towards."""
+    if group != TEST:
+        return [group]
+    return [ORIGINAL] if name in MISLABELLED else [TEST, ORIGINAL]
+
+
 def dev_error(rows, config_index):
     """Mean over datasets of (miss + false alarm rate) / 2, so each dataset counts once."""
     errors = []
@@ -210,9 +221,10 @@ def main():
             started = time.perf_counter()
             raw = instance.scores(pcm)
             elapsed[detector] += time.perf_counter() - started
-            scores[detector, group].append((to_grid(raw, instance.hop, len(pcm)), truth))
-            if detector == "silero":
-                records.append((group, raw, truth, len(pcm)))
+            for dataset in groups(group, name):
+                scores[detector, dataset].append((to_grid(raw, instance.hop, len(pcm)), truth))
+                if detector == "silero":
+                    records.append((dataset, raw, truth, len(pcm)))
         print(group, name, flush=True)
 
     result = dict(
@@ -221,7 +233,7 @@ def main():
         platform=platform.platform(), machine=platform.machine(), detectors={}, presets={})
     for detector in available:
         entry = dict(real_time_factor=elapsed[detector] / seconds, datasets={})
-        for group in (TEST, *DEV):
+        for group in (TEST, ORIGINAL, *DEV):
             items = scores[detector, group]
             rows = [counts(truth, value >= 0.5) for value, truth in items]
             entry["datasets"][group] = dict(
@@ -242,7 +254,7 @@ def main():
         result["presets"][name] = dict(
             config=configs[index], dev_error=errors[index],
             datasets={group: rates(np.sum([row[index] for g, row in rows if g == group], axis=0))
-                      for group in (TEST, *DEV)})
+                      for group in (TEST, ORIGINAL, *DEV)})
     # Paired by recording: both presets are evaluated on the same resampled files.
     pairs = [np.stack([row[baseline], row[chosen]]) for group, row in rows if group == TEST]
     result["presets"]["change_on_test"] = {
