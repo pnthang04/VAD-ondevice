@@ -3,11 +3,13 @@
 Every detector sees the same 16 kHz PCM16 audio. Decisions are scored on a shared
 10 ms grid, so detectors with 10, 16 and 32 ms frames are treated alike.
 Optional packages (webrtcvad, ten_vad) are used only when they are installed.
+False alarms are also counted on noise and instrumental music, where every detection is wrong.
 """
 import argparse
 import json
 import platform
 import time
+import wave
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
@@ -16,6 +18,7 @@ import numpy as np
 
 from fetch_data import sha256
 from fetch_human_vad import MANIFEST, ROOT
+from firered import FireRed
 from utterances import utterances
 from vad_reference import SAMPLE_RATE as RATE
 
@@ -30,6 +33,7 @@ TEST = "viyt"
 # recognizer transcribes it as fluent Vietnamese, so scoring it would count correct detections as errors.
 MISLABELLED = {"vi_050"}
 ORIGINAL = "viyt-as-published"
+NONSPEECH = Path(__file__).with_name("nonspeech_manifest.json")
 # start threshold, end threshold, speech frames, silence frames
 DEFAULT = (0.5, 0.35, 3, 10)
 STARTS = (0.5, 0.6, 0.7, 0.8, 0.9)
@@ -149,7 +153,7 @@ def frames(pcm, size):
 
 
 def detectors():
-    factories = {"silero": Silero, "ten": Ten}
+    factories = {"silero": Silero, "ten": Ten, "firered": FireRed}
     factories.update({f"webrtc-{mode}": (lambda mode=mode: WebRtc(mode)) for mode in range(4)})
     available, missing = {}, []
     for name, factory in factories.items():
@@ -172,6 +176,35 @@ def groups(group, name):
     if group != TEST:
         return [group]
     return [ORIGINAL] if name in MISLABELLED else [TEST, ORIGINAL]
+
+
+def nonspeech(splits):
+    for name, item in json.loads(NONSPEECH.read_text()).items():
+        path = ROOT.parent / "nonspeech" / item["split"] / (name + ".wav")
+        # Ambient recordings may contain distant voices, so they cannot prove a false alarm.
+        if item["split"] in splits and item["kind"] != "ambient":
+            with wave.open(str(path)) as audio:
+                yield item, np.frombuffer(audio.readframes(item["samples"]), "<i2")
+
+
+def false_alarms(values, hop, threshold=0.5):
+    """Started turns and seconds in speech, with the same 96 ms onset and 320 ms release for every detector."""
+    onset, release = round(0.096 * RATE / hop), round(0.32 * RATE / hop)
+    states = hysteresis(values, (threshold, threshold - 0.15, onset, release))
+    starts = np.count_nonzero(np.diff(states.astype(np.int8), prepend=0) == 1)
+    return starts, np.count_nonzero(states) * hop / RATE
+
+
+def alarm_rates(rows):
+    """rows: source group, starts, seconds in speech, seconds of audio. Sources are resampled as a whole."""
+    totals = defaultdict(lambda: np.zeros(3))
+    for source, *values in rows:
+        totals[source] += values
+    totals = np.array(list(totals.values()))
+    starts, active, seconds = totals.sum(axis=0)
+    return dict(hours=seconds / 3600, sources=len(totals), alarms_per_hour=3600 * starts / seconds,
+                alarms_per_hour_ci95=interval(totals, lambda r: 3600 * r[:, 0].sum() / r[:, 2].sum()),
+                active=active / seconds)
 
 
 def dev_error(rows, config_index):
@@ -208,6 +241,8 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "comparison.json")
     parser.add_argument("--require", nargs="*", default=[], help="fail when a detector is missing")
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--nonspeech", nargs="*", default=[], metavar="SPLIT",
+                        help="splits of reference/nonspeech_manifest.json to score, for example train dev")
     args = parser.parse_args()
     available, missing = detectors()
     unmet = [name for name in args.require if name not in available]
@@ -263,6 +298,20 @@ def main():
         for key in ("f1", "miss", "far")}
     result["utterances"] = {name: coverage(records, configs[index][:3])
                             for name, index in (("default", baseline), ("precise", chosen))}
+    if args.nonspeech:
+        alarms = defaultdict(list)
+        for item, pcm in nonspeech(args.nonspeech):
+            for detector, instance in available.items():
+                values = instance.scores(pcm)
+                alarms[detector, item["kind"]].append(
+                    (item["group"], *false_alarms(values, instance.hop), len(pcm) / RATE))
+                if detector == "silero":
+                    states = hysteresis(values, configs[chosen])
+                    alarms["silero-precise", item["kind"]].append(
+                        (item["group"], np.count_nonzero(np.diff(states.astype(np.int8), prepend=0) == 1),
+                         np.count_nonzero(states) * instance.hop / RATE, len(pcm) / RATE))
+        result["nonspeech"] = dict(splits=args.nonspeech, manifest_sha256=sha256(NONSPEECH), detectors={
+            f"{detector}/{kind}": alarm_rates(rows) for (detector, kind), rows in sorted(alarms.items())})
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(args.output)
