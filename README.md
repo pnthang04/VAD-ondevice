@@ -22,6 +22,7 @@
 | | |
 |---|---|
 | **SDK Android** | Kotlin, API 24+. Thu mic hoặc nhận PCM, trả xác suất, sự kiện và **nguyên câu nói đã cắt sẵn** để đưa vào nhận dạng giọng nói. |
+| **Ghi chú giọng nói** | App Android dùng chính SDK này: nói là thành chữ, nhận dạng tiếng Việt ngay trên máy, không xin quyền mạng, không lưu âm thanh. [Chi tiết](android/notes) |
 | **VAD Studio** | Web app cài được, chạy ngoại tuyến. Cắt khoảng lặng, xuất WAV, JSON, SRT. |
 | **Đánh giá** | Đo trên nhãn người gán, so với TEN VAD và WebRTC, chạy lại được trên CI. |
 | **Phát hành** | Mỗi tag tự kiểm thử trên Android 7, 10 và 15, rồi đăng AAR, APK, checksum và kho Maven. |
@@ -118,7 +119,7 @@ cd android && gradle :vad:testDebugUnitTest      # SDK, cần JDK 17 và Android
 
 | Thư mục | Nội dung |
 |---|---|
-| [`android/`](android) | SDK, app mẫu và kiểm thử trên thiết bị |
+| [`android/`](android) | SDK, app mẫu, app ghi chú và kiểm thử trên thiết bị |
 | [`web/`](web) | VAD Studio |
 | [`reference/`](reference) | Thuật toán tham chiếu, đánh giá và benchmark |
 | [`testvectors/`](testvectors) | Dữ liệu kiểm chung cho các nền tảng |
@@ -128,4 +129,4 @@ Muốn góp sức, xem [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Giấy phép
 
-Mã nguồn theo [MIT](LICENSE). Silero VAD và ONNX Runtime có giấy phép MIT riêng. [Thông báo bên thứ ba](docs/third-party-licenses.md) · [Nguồn dữ liệu](docs/data.md)
+Mã nguồn theo [MIT](LICENSE). Silero VAD và ONNX Runtime có giấy phép MIT riêng, model nhận dạng trong app ghi chú theo Apache-2.0. [Thông báo bên thứ ba](docs/third-party-licenses.md) · [Nguồn dữ liệu](docs/data.md)

@@ -19,6 +19,12 @@ Tài liệu này ghi nhận giấy phép của các thành phần bên thứ ba 
 - Nguồn: [ONNX Runtime v1.32.0 LICENSE](https://github.com/microsoft/onnxruntime/blob/v1.32.0/LICENSE).
 - Gói runtime có mã native và có thể chứa các thành phần phụ thuộc có giấy phép riêng. Nguồn rà soát là [ONNX Runtime v1.32.0 ThirdPartyNotices.txt](https://github.com/microsoft/onnxruntime/blob/v1.32.0/ThirdPartyNotices.txt) và các notice đi kèm artifact runtime thực tế. Cần kiểm kê SBOM và notice ứng với artifact cuối trước phát hành; hiện chưa kiểm kê các thành phần đó.
 
+## Model nhận dạng tiếng Việt
+
+- Thành phần: Zipformer transducer trong app ghi chú `android/notes`. SDK và app mẫu không dùng model này.
+- Giấy phép: Apache-2.0 theo trang model [zzasdf/viet_iter3_pseudo_label](https://huggingface.co/zzasdf/viet_iter3_pseudo_label). Bản ONNX int8 lấy từ [csukuangfj/sherpa-onnx-zipformer-vi-int8-2025-04-20](https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-vi-int8-2025-04-20), trang này dẫn về model trên và không ghi giấy phép riêng.
+- Gradle tải theo commit cố định và kiểm SHA-256. Văn bản giấy phép nằm tại `android/notes/src/main/assets/licenses/Zipformer-Vietnamese-LICENSE.txt` và xem được trong app.
+
 ## Đóng gói thông báo
 
 MIT yêu cầu giữ thông báo bản quyền và văn bản cấp phép khi phân phối các bản sao hoặc phần đáng kể của thành phần được cấp phép. Hai file MIT trong `src/main/assets/licenses/` được Gradle đóng gói vào AAR và merge vào APK của host theo cơ chế assets Android. CI kiểm tra cả hai file trong AAR release. Cần xác nhận artifact thực tế và bổ sung notice còn thiếu trước khi phân phối sản phẩm.
