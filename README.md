@@ -91,8 +91,9 @@ flowchart LR
 ## Giới hạn
 
 - **Chưa đo trên điện thoại thật.** Kiểm thử Android chạy trên emulator, nên chưa có số về độ trễ, pin và CPU của máy thật.
-- Model là Silero VAD đã huấn luyện sẵn. Dự án tối ưu, đóng gói và đánh giá model, không tự huấn luyện.
-- VAD không phân biệt người dùng với người nói bên cạnh, và báo nhầm vẫn đáng kể trong video có nhạc hoặc tiếng nền.
+- Model là Silero VAD đã huấn luyện sẵn, được tối ưu và đóng gói lại. Dự án đã thử tinh chỉnh để nghe tốt hơn trong nền ồn. Trên 80 video chưa dùng, bản này bỏ sót ít hơn 24,0%, dưới mức 30% đặt ra trước khi huấn luyện, nên **không được đưa vào sản phẩm**. [Kết quả đầy đủ](docs/protocol.md#kết-quả-trên-tập-test)
+- Khi nhạc to bằng giọng nói, Silero bỏ sót 18,9% lời nói tiếng Việt, so với 4,4% khi giọng sạch.
+- VAD không phân biệt người dùng với người nói bên cạnh.
 - APK ký bằng khóa thử nghiệm. Bản iOS chưa được kiểm chứng.
 
 ## Phát triển

@@ -4,6 +4,10 @@ Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung g
 
 ## [Chưa phát hành]
 
+### Đánh giá
+
+- Thêm phép đo tiếng Việt trong nền ồn và nhạc trên 80 video, giao thức khóa trước khi huấn luyện. Bản tinh chỉnh từ Silero giảm bỏ sót 24,0%, không đạt mức 30% đã đặt, nên model trong SDK và bản web không đổi.
+
 ### Sửa số liệu
 
 - Loại video `vi_050` khỏi phép đo tiếng Việt vì 43 giây lời dẫn bị gán nhãn là không có tiếng nói. Báo nhầm của `DEFAULT` và `PRECISE` là 56,6% và 29,3%, thay cho 63,0% và 38,6% đã ghi ở bản 1.2.0-alpha.1.

@@ -72,6 +72,36 @@ Kết quả trên tập phát triển, cũng là tập dùng để chọn ứng 
 
 Đã thử và không chọn: bản train 1.500 bước (bỏ sót khó 10,1% khi pha 50%), bản thêm sách nói và buổi họp tiếng Anh (9,7% đến 9,8%), và mọi bản không pha với trọng số gốc vì bỏ sót giọng sạch tăng tới 5,6–6,4%.
 
+## Kết quả trên tập test
+
+**Không đạt.** Ứng viên bỏ sót ít hơn Silero 24,0%, dưới mức 30% của điều kiện 1. Vì vậy SDK, app mẫu và bản web giữ nguyên Silero. Chạy một lần ngày 24/12/2026 trên 80 video, [lượt chạy](https://github.com/pnthang04/VAD-ondevice/actions/runs/51530856766), [số liệu gốc](benchmarks/noise-test.json).
+
+| Điều kiện | Silero | Ứng viên | Thay đổi, CI 95% | Đạt |
+|---|---:|---:|---|---|
+| 1. Bỏ sót khó, giảm ít nhất 30% | 11,5% | 8,7% | giảm 24,0%; từ −3,80 đến −1,86 điểm | **Không** |
+| 2. Bỏ sót, giọng sạch | 4,4% | 4,4% | từ −0,18 đến 0,15 điểm | Có |
+| 3. Báo nhầm gộp | 5,4% | 5,0% | từ −0,88 đến −0,09 điểm | Có |
+| 4. Báo nhầm mỗi giờ, tiếng ồn / nhạc | 27,6 / 13,6 | 17,3 / 3,5 | không tính | Có |
+| 5. Kích thước tệp | 1.250.150 byte | như Silero | cùng cấu trúc | Có |
+
+Bỏ sót theo từng điều kiện:
+
+| Nền | Silero | Ứng viên |
+|---|---:|---:|
+| Giọng sạch | 4,4% | 4,4% |
+| Tiếng ồn, 10 dB | 5,5% | 5,4% |
+| Tiếng ồn, 5 dB | 6,5% | 6,1% |
+| Tiếng ồn, 0 dB | 11,3% | 7,6% |
+| Nhạc, 10 dB | 6,2% | 6,2% |
+| Nhạc, 5 dB | 9,1% | 7,9% |
+| Nhạc, 0 dB | 18,9% | 13,2% |
+
+Cách đọc kết quả:
+
+- Mức cải thiện là có thật theo khoảng tin cậy, nhưng nhỏ hơn mức đã đặt ra. Nó tập trung ở nền to nhất (0 dB). Ở 10 dB và giọng sạch, hai model gần như nhau.
+- Trên tập phát triển, mức giảm là 35,6%. Ứng viên được chọn trên chính tập đó nên con số ấy lạc quan hơn, và đây là lý do cần tập test riêng.
+- Tập test này đã dùng xong. Ứng viên khác phải được chấm trên dữ liệu mới, chưa model nào của dự án chạy qua.
+
 ## Giới hạn
 
 - Tiếng ồn được trộn bằng máy tính, không phải thu trong phòng ồn. Người nói thật thường nói to hơn khi ồn.
@@ -83,3 +113,4 @@ Kết quả trên tập phát triển, cũng là tập dùng để chọn ứng 
 - 24/12/2026: bản đầu.
 - 24/12/2026, trước khi chạy test: khóa ứng viên. Điều kiện 5 ghi lại theo số byte vì tệp Silero đang dùng nặng 1.250.150 byte, tức 1,25 MB khi làm tròn.
 - 24/12/2026: lượt chạy test đầu tiên ([51522196629](https://github.com/pnthang04/VAD-ondevice/actions/runs/51522196629)) dừng ở bước tải video, trước mọi bước chấm điểm, nên chưa có kết quả nào. Thêm thử lại khi tải rồi chạy lại với đúng ứng viên và ngưỡng đã khóa.
+- 24/12/2026: chạy tập test một lần, ứng viên không đạt điều kiện 1. Giữ Silero. Workflow chấm điểm chuyển sang chỉ chạy bằng tay.

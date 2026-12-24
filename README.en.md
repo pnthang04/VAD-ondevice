@@ -58,8 +58,9 @@ One of the 20 videos is excluded because 43 seconds of clear narration are label
 ## Limitations
 
 - Not measured on a physical phone yet. Android tests run on emulators, so there are no latency, battery or CPU figures for real devices.
-- The model is the pretrained Silero VAD. This project optimizes, packages and evaluates it, and does not train a new one.
-- It cannot tell the user from another nearby speaker, and false alarms remain significant in videos with music or background sound.
+- The model is the pretrained Silero VAD, optimized and repackaged. A version fine-tuned for speech under noise missed 24.0% less speech than Silero on 80 unseen videos, short of the 30% target fixed before training, so it is **not shipped**. See the [protocol and full result](docs/protocol.md) (in Vietnamese).
+- With music as loud as the voice, Silero misses 18.9% of Vietnamese speech, against 4.4% on clean speech.
+- It cannot tell the user from another nearby speaker.
 - The APK is signed with a test key. The iOS package is unverified.
 
 ## License

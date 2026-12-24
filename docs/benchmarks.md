@@ -56,6 +56,22 @@ Phần báo nhầm còn lại chủ yếu là lệch mép nhãn: 86% nằm trong
 
 Trên tiếng Việt, Silero có F1, báo nhầm và AUC tốt nhất, còn TEN VAD bỏ sót ít hơn. Khoảng tin cậy của hai bộ chồng nhau. Ở phòng họp AMI, TEN VAD có AUC cao hơn và bỏ sót ít hơn. AMI chỉ có hai bản ghi nên khoảng tin cậy của tập này ít ý nghĩa.
 
+## Tiếng Việt trong nền ồn và nhạc
+
+80 video ViYT-Diar chưa dùng trước đó, trộn với tiếng ồn và nhạc không lời. [Giao thức](protocol.md) được khóa trước khi huấn luyện và chỉ chấm một lần. **Bỏ sót khó** là trung bình ở 5 dB và 0 dB. Báo nhầm bỏ 200 ms ở mỗi bên mép nhãn nên không so trực tiếp được với các bảng trên.
+
+| VAD | Bỏ sót khó | Bỏ sót, giọng sạch | Báo nhầm gộp | Báo nhầm mỗi giờ, tiếng ồn / nhạc |
+|---|---:|---:|---:|---:|
+| **Dự án này (Silero 16 kHz)** | 11,5% | 4,4% | 5,4% | 27,6 / 13,6 |
+| Bản tinh chỉnh thử nghiệm, không phát hành | 8,7% | 4,4% | 5,0% | 17,3 / 3,5 |
+| TEN VAD | 30,9% | 12,2% | 3,2% | 87,0 / 71,4 |
+| FireRedVAD | 22,9% | 9,5% | 2,2% | 73,2 / 59,0 |
+| WebRTC, mức 3 | 5,9% | 5,0% | 68,7% | 637,6 / 211,8 |
+
+- Bản tinh chỉnh giảm bỏ sót khó 24,0%, dưới mức 30% đã đặt trước, nên **không thay Silero**. [Kết quả đầy đủ](protocol.md#kết-quả-trên-tập-test)
+- Ngưỡng của TEN VAD và FireRedVAD được chọn trên tập phát triển để báo nhầm ngang Silero. Trên tập test, hai bộ này báo nhầm gộp ít hơn nhưng bỏ sót nhiều hơn, nên bảng không so ở cùng một mức báo nhầm.
+- WebRTC bỏ sót ít vì coi phần lớn thời gian là có tiếng nói.
+
 ## Cấu hình ít báo nhầm
 
 Cấu hình mặc định giữ trạng thái nói thêm 320 ms và dùng ngưỡng thấp, nên báo nhầm nhiều ở những khoảng nghỉ ngắn. `VadConfig.PRECISE` được chọn từ 70 tổ hợp ngưỡng và thời gian giữ, tối thiểu trung bình của bỏ sót và báo nhầm trên ba tập **không có tiếng Việt**. Kết quả: bắt đầu 0,80, kết thúc 0,65, giữ 128 ms.

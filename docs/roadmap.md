@@ -9,16 +9,19 @@
 | 3. Giảm báo nhầm | Cấu hình `PRECISE`, báo nhầm trên ViYT-Diar từ 56,6% xuống 29,3% | Mục tiêu ≤ 15% trên tập điện thoại |
 | 4. Phân phối | Kho Maven công khai, so sánh với TEN VAD và WebRTC | npm, trang model, bài kỹ thuật |
 
-## Đang làm: nghe tốt hơn trong nền ồn
+## Nghe tốt hơn trong nền ồn
 
-Rà nhãn và đo lại ngày 24/12/2026 cho thấy Silero gần như không báo nhầm vì tiếng ồn hay nhạc, nhưng bỏ sót tới 18% lời nói khi nhạc to bằng giọng. Vì vậy hướng chính chuyển từ giảm báo nhầm sang **giảm bỏ sót khi nền ồn**.
+Rà nhãn và đo lại ngày 24/12/2026 cho thấy Silero gần như không báo nhầm vì tiếng ồn hay nhạc, nhưng bỏ sót nhiều lời nói khi nền to bằng giọng. Vì vậy hướng chính chuyển từ giảm báo nhầm sang **giảm bỏ sót khi nền ồn**.
 
-1. [Giao thức đánh giá](protocol.md) đã khóa: 80 video tiếng Việt chưa dùng, ngưỡng đạt đặt trước khi huấn luyện.
-2. [Tinh chỉnh Silero](../reference/finetune.py): model gốc nghe bản sạch để làm đáp án, bản sao học trả lời giống vậy khi có ồn hoặc nhạc. Giữ nguyên cấu trúc, kích thước và giao diện ONNX.
-3. Chạy tập test một lần. Đạt thì phát hành model mới, không đạt thì giữ Silero và công bố kết quả.
-4. Đo tác dụng với một bộ nhận dạng tiếng Việt, rồi đo trên điện thoại thật.
+**Vòng 1, đã xong: không đạt.** [Tinh chỉnh Silero](../reference/finetune.py) theo cách model gốc nghe bản sạch để làm đáp án. Trên 80 video test, bỏ sót khó giảm 24,0% trong khi điều kiện khóa trước là 30%. [Kết quả](protocol.md#kết-quả-trên-tập-test). Sản phẩm giữ nguyên Silero.
 
-PyTorch và `onnx` chỉ dùng trên CI để huấn luyện, không nằm trong SDK, app hay bản web.
+Việc tiếp theo:
+
+1. Đo tác dụng của VAD với một bộ nhận dạng tiếng Việt, để biết lỗi nào của VAD thật sự gây hại.
+2. Đo trên điện thoại thật và thu tập giọng nói bằng điện thoại. Tập này cũng là tập test mới cho vòng sau, vì tập cũ đã dùng xong.
+3. Chỉ mở vòng 2 khi đã có tập test mới và điều kiện đạt được khóa lại từ đầu.
+
+PyTorch và `onnx` chỉ dùng trên CI hoặc Colab để huấn luyện, không nằm trong SDK, app hay bản web.
 
 ## Kế hoạch bốn đợt
 
