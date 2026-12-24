@@ -62,6 +62,10 @@ self.onmessage = ({data}) => {
     if (type === 'samples') assembler.accept(samples);
     if (type === 'finish') assembler.finish();
     self.postMessage({id, frames: await processFrames()});
-  }).catch(error => self.postMessage({id: data.id, error: String(error.message || error)}));
+  }).catch(error => {
+    console.warn(error);
+    self.postMessage({id: data.id, error: error.constructor === Error ? error.message
+      : 'Không chạy được mô hình. Hãy kiểm tra mạng rồi tải lại trang.'});
+  });
 };
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {Assembler, timeline} from '../src/dsp.mjs';
+import {Assembler, playbackGain, timeline} from '../src/dsp.mjs';
 import {encodeWav, pcmBlock, subtitles} from '../src/exports.mjs';
 
 test('float32 boundary vector and event positions', () => {
@@ -25,6 +25,15 @@ test('hold ends a segment and padding merges close neighbours', () => {
   assert.deepEqual(spans({hold: 4, pad: 1}), [[3, 8], [10, 15]]);
   assert.deepEqual(spans({hold: 4, pad: 2}), [[2, 16]]);
   assert.deepEqual(spans({hold: 4, pad: 9}), [[0, 18]]);
+});
+
+test('playback gain raises quiet speech only', () => {
+  const speech = peak => Array.from({length: 20}, () => ({p: .9, min: -peak, max: peak / 2}));
+  assert.equal(playbackGain(speech(.9)), 1);
+  assert.ok(Math.abs(playbackGain(speech(.07)) - 10) < 1e-9);
+  assert.equal(playbackGain(speech(.001)), 30);
+  assert.equal(playbackGain([{p: .1, min: -.01, max: .01}]), 1);
+  assert.equal(playbackGain([]), 1);
 });
 
 function resample(input, rate, chunk) {

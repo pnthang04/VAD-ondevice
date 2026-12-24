@@ -58,6 +58,7 @@ input[type=file],audio{width:100%;min-width:0}
 .status,.exports p,.exports .actions,footer{margin-top:10px}
 #segments{display:flex;flex-wrap:wrap;gap:6px;max-height:195px;overflow:auto}
 audio{margin-top:10px}
+#notice[data-failed=true]{color:var(--orange);font-weight:650}
 footer{font-size:13px;padding:8px 0}
 /* Keep the monitor and the first speech row visible on a desktop screen. */
 @media(min-width:721px) and (max-height:1000px){

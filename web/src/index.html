@@ -28,7 +28,7 @@
 <div class="layout">
 <div class="column">
 <section class="panel monitor">
-<div class="monitor-head"><div><span class="label">TÍN HIỆU GIỌNG NÓI</span><h2 id="state">IM LẶNG</h2><small id="origin" hidden></small></div><output id="probability">—</output></div>
+<div class="monitor-head"><div><span class="label">TÍN HIỆU GIỌNG NÓI</span><h2 id="state">SẴN SÀNG</h2><small id="origin" hidden></small></div><output id="probability">—</output></div>
 <div id="file-tools" hidden>
 <div id="drop" class="drop"><button id="pick-button" type="button">Chọn tệp WAV</button><small>Kéo thả WAV PCM 16-bit · tối đa 60 MiB và 15 phút</small><input id="pick" type="file" accept=".wav,audio/wav" hidden></div>
 <div class="actions"><button id="record">Ghi 10 giây</button><button data-sample="studio">Mẫu · Studio</button><button data-sample="morning">Mẫu · Buổi sáng</button></div>
@@ -38,14 +38,14 @@
 <div class="legend"><span class="wave">Dạng sóng</span><span class="prob">Xác suất</span><span class="begin">Bắt đầu</span><span class="end">Kết thúc</span></div>
 <div class="stats"><div><small>Đã phân tích</small><strong id="duration">0,00 s</strong></div><div><small>Thời gian nói</small><strong id="speech">0,00 s</strong></div><div><small>Frame gần nhất</small><strong id="frame">—</strong></div></div>
 <div id="live-tools" class="actions"><button id="mic" class="primary">Bật mic</button><button data-sample="studio">Thử tín hiệu mẫu</button></div>
-<div class="actions status"><p id="notice" role="status">Sẵn sàng phân tích.</p><button id="cancel" hidden>Hủy phân tích</button></div><p id="update" role="status" hidden>Có bản Studio mới. Đóng tất cả tab và cửa sổ Studio rồi mở lại để cập nhật.</p>
+<div class="actions status"><p id="notice" role="status">Sẵn sàng phân tích.</p><button id="cancel" hidden>Hủy phân tích</button></div><div id="update" class="actions" role="status" hidden><p>Có bản Studio mới.</p><button id="update-now" type="button">Cập nhật ngay</button></div>
 </section>
 <section class="panel results"><h2>Đoạn nói</h2><div id="segments"></div><div id="segment-pages" class="actions" hidden><button id="segment-prev">Trang trước</button><span id="segment-page" aria-live="polite"></span><button id="segment-next">Trang sau</button></div><p id="empty">Các đoạn nói sẽ hiện ở đây.</p></section>
 </div>
 <div class="column">
 <section class="panel exports"><h2>Cắt khoảng lặng</h2><p id="saved">Phân tích âm thanh để nghe thử và xuất kết quả.</p>
 <div class="actions"><button id="original" disabled>Nghe bản gốc</button><button id="cut" disabled>Nghe bản đã cắt</button></div>
-<audio id="player" controls hidden></audio>
+<div id="listen" hidden><audio id="player" controls></audio><label for="volume">Âm lượng nghe <output id="volume-value"></output></label><input id="volume" type="range" min="50" max="400" step="10" value="100"><small id="boost" hidden></small></div>
 <div class="actions"><button id="wav" disabled>Xuất WAV</button><button id="json" disabled>Xuất JSON</button><button id="srt" disabled>Xuất SRT</button></div></section>
 <section class="panel sensitivity"><h2>Độ nhạy</h2><label for="preset">Cấu hình</label><select id="preset"><option value="default">Tiêu chuẩn</option><option value="sensitive">Nhạy</option><option value="precise">Ít báo nhầm</option><option value="custom">Tùy chỉnh</option></select>
 <div class="fields">

@@ -449,6 +449,94 @@ try {
   await finished(deniedPage);
   await hasSpeech(deniedPage);
   await denied.close();
+  checkpoint('missing, busy and failing microphones');
+  const absent = await browser.newContext();
+  const absentPage = await absent.newPage();
+  await absentPage.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw window.micFailure; };
+  });
+  observe(absentPage);
+  await absentPage.goto(url);
+  await waitForText(absentPage, '#state', 'SẴN SÀNG');
+  for (const [name, message] of [
+    ['NotFoundError', 'Không tìm thấy mic. Hãy cắm mic hoặc tai nghe có mic rồi thử lại. Bạn vẫn có thể chọn tệp hoặc dùng mẫu.'],
+    ['NotReadableError', 'Không mở được mic. Hãy đóng ứng dụng khác đang dùng mic rồi thử lại.'],
+    ['InvalidStateError', 'Có lỗi ngoài dự kiến. Hãy thử lại hoặc tải lại trang.']
+  ]) {
+    await absentPage.evaluate(name => { window.micFailure = new DOMException('Requested device not found', name); }, name);
+    await absentPage.locator('#mic').click();
+    await waitForText(absentPage, '#notice', message);
+    assert.equal(await absentPage.locator('#notice').getAttribute('data-failed'), 'true');
+    assert.equal(await absentPage.locator('#mic').textContent(), 'Bật mic');
+  }
+  await absent.close();
+
+  checkpoint('audible sample, quiet recording playback and volume');
+  const listening = await browser.newContext({permissions: ['microphone']});
+  const listener = await listening.newPage();
+  await listener.addInitScript(() => {
+    // Measure what the player really sends to the speakers, after gain and limiting.
+    const create = AudioContext.prototype.createDynamicsCompressor;
+    AudioContext.prototype.createDynamicsCompressor = function() {
+      const limiter = create.call(this);
+      const analyser = this.createAnalyser();
+      analyser.fftSize = 32768;
+      limiter.connect(analyser);
+      window.outputPeak = () => {
+        const samples = new Float32Array(analyser.fftSize);
+        analyser.getFloatTimeDomainData(samples);
+        return samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+      };
+      return limiter;
+    };
+  });
+  observe(listener);
+  await listener.goto(url);
+  const loudest = async () => {
+    let peak = 0;
+    for (let i = 0; i < 12; i++) {
+      await delay(150);
+      peak = Math.max(peak, await listener.evaluate(() => window.outputPeak()));
+    }
+    return peak;
+  };
+  await listener.locator('#live-tools [data-sample=studio]').click();
+  await listener.locator('#listen').waitFor();
+  assert.ok(await loudest() > .3, 'The live sample must be audible');
+  await finished(listener);
+  const loud = await readFile(resolve(dist, release, 'sample-studio.wav'));
+  const quiet = Buffer.from(loud);
+  for (let at = 44; at + 1 < quiet.length; at += 2) quiet.writeInt16LE(Math.round(loud.readInt16LE(at) * .03), at);
+  await listener.locator('#file').click();
+  await listener.locator('#pick').setInputFiles({name: 'quiet.wav', mimeType: 'audio/wav', buffer: quiet});
+  await finished(listener);
+  await hasSpeech(listener);
+  await listener.locator('#cut').click();
+  await listener.locator('#boost').waitFor();
+  const automatic = await loudest();
+  assert.ok(automatic > .3, 'Quiet speech must be raised when played, got ' + automatic);
+  await listener.locator('#volume').evaluate(range => {
+    range.value = 400;
+    range.dispatchEvent(new Event('input'));
+  });
+  await waitForText(listener, '#volume-value', '400%');
+  await listener.locator('#cut').click();
+  const raised = await loudest();
+  assert.ok(raised > automatic, 'The volume control must add loudness: ' + automatic + ' then ' + raised);
+
+  checkpoint('recording kept when Studio goes to the background');
+  await listener.locator('#live').click();
+  await listener.locator('#mic').click();
+  await waitForText(listener, '#state', 'ĐANG NÓI');
+  await listener.evaluate(() => {
+    Object.defineProperty(document, 'hidden', {value: true, configurable: true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    delete document.hidden;
+  });
+  await waitForText(listener, '#notice', 'Mic đã dừng vì Studio chạy nền. Phần đã thu được giữ lại.');
+  await hasSpeech(listener);
+  await listening.close();
+
   checkpoint('101 seekable speech segments and stereo original playback');
   const pagination = await browser.newContext();
   const history = await pagination.newPage();
@@ -535,6 +623,18 @@ try {
   await updated.locator('#file-tools [data-sample=studio]').click();
   await finished(updated);
   await upgrade.close();
+  checkpoint('update from the button without closing the tab');
+  published = false;
+  const prompt = await browser.newContext();
+  const prompted = await prompt.newPage();
+  await prompted.goto(url);
+  await waitForOfflineCache(prompted);
+  published = true;
+  await prompted.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+  await prompted.locator('#update-now').click();
+  await waitForCondition(async () => (await prompted.locator('script[type=module]').getAttribute('src')
+    .catch(() => ''))?.includes(replacement), 'the updated page');
+  await prompt.close();
   checkpoint('page errors and same-origin requests');
   assert.deepEqual(unexpected, []);
   await writeFile(artifacts + '/browser-results.txt', 'PASS: parity, fake microphone, stalled init/finish recovery, file cancellation and timeout, denied permission, offline, layout, demo framing, exports including empty JSON and SRT\n');

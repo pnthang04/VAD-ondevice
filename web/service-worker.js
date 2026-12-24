@@ -19,6 +19,11 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// Sent when the user chooses to update. Otherwise a new version waits until every tab closes.
+self.addEventListener('message', event => {
+  if (event.data === 'activate') self.skipWaiting();
+});
+
 self.addEventListener('fetch', event => {
   const {request} = event;
   if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;

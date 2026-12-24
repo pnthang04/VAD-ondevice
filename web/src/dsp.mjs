@@ -94,6 +94,14 @@ export class Assembler {
   }
 }
 
+// Gain that brings quiet speech to a comfortable listening level. Never attenuates.
+export function playbackGain(frames) {
+  const peaks = frames.filter(frame => frame.p >= .5)
+    .map(frame => Math.max(-frame.min, frame.max)).sort((a, b) => a - b);
+  const level = peaks[Math.floor(peaks.length * .9)];
+  return level ? Math.max(1, Math.min(30, .7 / level)) : 1;
+}
+
 // hold: silent frames that end a segment. pad: frames of audio kept on both sides.
 export function timeline(frames, start, end, {hold = 10, pad = 0} = {}) {
   const detector = new Detector(start, end, hold);

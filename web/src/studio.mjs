@@ -1,4 +1,4 @@
-import {timeline} from './dsp.mjs';
+import {playbackGain, timeline} from './dsp.mjs';
 import {draw} from './plot.mjs';
 import {encodeWav, pcmBlock, subtitles} from './exports.mjs';
 
@@ -33,6 +33,7 @@ let segmentsKey;
 let segmentPage = 0;
 let paintPending = false;
 let lastPaint = 0;
+let output;
 
 function terminate(error) {
   worker?.terminate();
@@ -75,14 +76,61 @@ function ask(type, data = {}, transfer = []) {
     }
   });
 }
-function notice(message) {
+function notice(message, failed = false) {
   $('notice').textContent = message;
+  $('notice').dataset.failed = String(failed);
+}
+// Browser and runtime errors are in English and rarely actionable. Studio's own errors are plain Error objects.
+function explain(error) {
+  if (error.constructor === Error) return error;
+  console.warn(error);
+  return new Error('Có lỗi ngoài dự kiến. Hãy thử lại hoặc tải lại trang.');
+}
+function micError(error) {
+  switch (error.name) {
+    case 'NotAllowedError':
+    case 'SecurityError':
+      return new Error('Quyền mic bị từ chối. Bạn có thể chọn tệp hoặc dùng mẫu.');
+    case 'NotFoundError':
+    case 'OverconstrainedError':
+      return new Error('Không tìm thấy mic. Hãy cắm mic hoặc tai nghe có mic rồi thử lại. Bạn vẫn có thể chọn tệp hoặc dùng mẫu.');
+    case 'NotReadableError':
+    case 'AbortError':
+      return new Error('Không mở được mic. Hãy đóng ứng dụng khác đang dùng mic rồi thử lại.');
+    default:
+      return error;
+  }
+}
+// Route the player through a gain and a limiter, so quiet recordings can be raised without clipping.
+function openOutput() {
+  if (!Audio) return;
+  if (!output) {
+    const context = new Audio();
+    const gain = context.createGain();
+    const limiter = context.createDynamicsCompressor();
+    limiter.threshold.value = -3;
+    limiter.knee.value = 0;
+    limiter.ratio.value = 20;
+    limiter.attack.value = .003;
+    limiter.release.value = .1;
+    context.createMediaElementSource(player).connect(gain).connect(limiter).connect(context.destination);
+    output = {context, gain};
+  }
+  output.context.resume().catch(() => {});
+}
+function setVolume() {
+  const automatic = playbackGain(frames);
+  const volume = Number($('volume').value);
+  $('volume-value').value = volume + '%';
+  $('boost').hidden = automatic < 1.1;
+  $('boost').textContent = 'Bản thu nhỏ nên đã tăng ' + decimal(20 * Math.log10(automatic), 0) + ' dB khi nghe. Tệp xuất giữ âm lượng gốc.';
+  if (output) output.gain.gain.value = automatic * volume / 100;
 }
 function clearPlayer() {
   player.pause();
   player.removeAttribute('src');
   player.load();
-  player.hidden = true;
+  $('listen').hidden = true;
   if (url) URL.revokeObjectURL(url);
   url = null;
 }
@@ -132,9 +180,10 @@ function fail(current, error) {
   job = null;
   cleanup(current);
   terminate(error);
+  clearPlayer();
   source = null;
   frames = [];
-  notice(error.message);
+  notice(explain(error).message, true);
   render();
 }
 function complete(current, pcm) {
@@ -144,12 +193,16 @@ function complete(current, pcm) {
   source = pcm;
   origin = current.origin;
   mode = current.kind === 'record' ? 'file' : mode;
-  notice('Đã phân tích xong.');
+  notice(current.ending || 'Đã phân tích xong.');
+  if (!$('listen').hidden) setVolume();
   render();
 }
 async function analyze(input, sampleName) {
   const current = begin('file');
   if (!current) return;
+  const audible = sampleName && mode === 'live';
+  // Browsers only start audio output from the click itself.
+  if (audible) openOutput();
   current.origin = sampleName || input.name;
   const controller = new AbortController();
   current.abort = controller;
@@ -161,6 +214,8 @@ async function analyze(input, sampleName) {
     if (job !== current) return;
     clearTimeout(current.timer);
     if (!(await initialize(current, audio.rate))) return;
+    if (audible) play(audio.original);
+    const started = performance.now();
     for (let offset = 0; offset < audio.length && job === current; offset += 8192) {
       const size = Math.min(8192, audio.length - offset);
       current.timer = setTimeout(() => fail(current, new Error('Không đọc được dữ liệu âm thanh đúng hạn.')), 15000);
@@ -171,7 +226,10 @@ async function analyze(input, sampleName) {
       if (job !== current) return;
       append(reply);
       notice('Đang phân tích… ' + Math.round(100 * (offset + size) / audio.length) + '%');
-      if (sampleName && mode === 'live') await new Promise(resolve => setTimeout(resolve, size / rate * 1000));
+      if (audible) {
+        const ahead = started + (offset + size) / rate * 1000 - performance.now();
+        await new Promise(resolve => setTimeout(resolve, Math.max(0, ahead)));
+      }
     }
     if (job !== current) return;
     const reply = await ask('finish');
@@ -213,14 +271,14 @@ async function capture(kind) {
     if (job !== current) return;
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false}
-    });
+    }).catch(error => { throw micError(error); });
     if (job !== current) {
       stream.getTracks().forEach(track => track.stop());
       return;
     }
     current.stream = stream;
     const interrupted = () => {
-      if (job === current && !current.stopping) fail(current, new Error('Mic bị gián đoạn. Hãy kiểm tra thiết bị và thử lại.'));
+      if (job === current && !current.stopping) keepOrFail(current, 'Mic bị gián đoạn.', 'Hãy kiểm tra thiết bị và thử lại.');
     };
     for (const track of stream.getTracks()) {
       track.addEventListener('ended', interrupted);
@@ -263,6 +321,7 @@ async function capture(kind) {
         const block = data.subarray(0, Math.min(data.length, limit - current.samples));
         if (!block.length) return;
         current.samples += block.length;
+        warnIfSilent(current, block);
         current.chunks.push(pcmBlock(block));
         current.waiting++;
         const outgoing = block.slice();
@@ -278,12 +337,30 @@ async function capture(kind) {
     };
     context.createMediaStreamSource(stream).connect(node).connect(context.destination);
     clearTimeout(current.timer);
-    notice(kind === 'record' ? 'Đang ghi tối đa 10 giây…' : 'Đang nghe mic…');
+    current.listening = kind === 'record' ? 'Đang ghi tối đa 10 giây…' : 'Đang nghe mic…';
+    notice(current.listening);
     render();
   } catch (error) {
-    fail(current, error.name === 'NotAllowedError' || error.name === 'SecurityError'
-      ? new Error('Quyền mic bị từ chối. Bạn có thể chọn tệp hoặc dùng mẫu.')
-      : error);
+    fail(current, error);
+  }
+}
+// An interruption ends the session but keeps what was already recorded.
+function keepOrFail(current, reason, advice = '') {
+  if (!current.samples) {
+    fail(current, new Error((reason + ' ' + advice).trim()));
+    return;
+  }
+  current.ending = reason + ' Phần đã thu được giữ lại.';
+  stopMic(current);
+}
+function warnIfSilent(current, block) {
+  if (current.heard) return;
+  current.heard = block.some(sample => Math.abs(sample) > .003);
+  if (current.heard) {
+    if (current.warned && !current.stopping) notice(current.listening);
+  } else if (!current.warned && current.samples > 3 * rate) {
+    current.warned = true;
+    notice('Mic gần như không có tín hiệu. Hãy kiểm tra mic có bị tắt tiếng hoặc chọn nhầm thiết bị không.', true);
   }
 }
 
@@ -298,7 +375,7 @@ function render() {
   const {duration, speaking, segments} = result;
   const last = frames.at(-1);
   const total = segments.reduce((sum, [a, b]) => sum + b - a, 0);
-  $('state').textContent = source ? 'ĐÃ PHÂN TÍCH' : speaking && job ? 'ĐANG NÓI' : 'IM LẶNG';
+  $('state').textContent = source ? 'ĐÃ PHÂN TÍCH' : !frames.length ? 'SẴN SÀNG' : speaking && job ? 'ĐANG NÓI' : 'IM LẶNG';
   $('state').dataset.speaking = String(Boolean(speaking && job));
   $('probability').hidden = Boolean(source);
   $('probability').value = last ? (100 * last.p).toFixed(0) + '%' : '—';
@@ -346,7 +423,7 @@ function render() {
       const button = document.createElement('button');
       button.textContent = seconds(a) + ' – ' + seconds(b);
       button.disabled = !ready;
-      button.onclick = () => play([[a, b]]);
+      button.onclick = () => play(wave([[a, b]]));
       return button;
     }));
   }
@@ -356,12 +433,14 @@ function render() {
 function wave(ranges) {
   return encodeWav(source, ranges);
 }
-function play(ranges) {
+function play(blob) {
   clearPlayer();
-  url = URL.createObjectURL(ranges ? wave(ranges) : source.original || wave());
+  openOutput();
+  setVolume();
+  url = URL.createObjectURL(blob);
   player.src = url;
-  player.hidden = false;
-  player.scrollIntoView({block: 'nearest'});
+  $('listen').hidden = false;
+  if (!job) $('listen').scrollIntoView({block: 'nearest'});
   player.play().catch(() => notice('Nhấn nút phát trên trình nghe.'));
 }
 function download(blob, name) {
@@ -371,8 +450,9 @@ function download(blob, name) {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
-$('original').onclick = () => play();
-$('cut').onclick = () => play(result.segments);
+$('original').onclick = () => play(source.original || wave());
+$('cut').onclick = () => play(wave(result.segments));
+$('volume').oninput = setVolume;
 $('wav').onclick = () => download(wave(result.segments), 'studio-cut.wav');
 $('json').onclick = () => download(new Blob([JSON.stringify({
   thresholds: settings(),
@@ -433,7 +513,7 @@ for (const id of ['start', 'end', 'hold', 'pad']) {
   };
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && job && job.kind !== 'file') fail(job, new Error('Mic đã dừng vì Studio chạy nền.'));
+  if (document.hidden && job && job.kind !== 'file' && !job.stopping) keepOrFail(job, 'Mic đã dừng vì Studio chạy nền.');
 });
 window.addEventListener('pagehide', () => {
   if (job) fail(job, new Error('Phiên đã dừng.'));
@@ -463,6 +543,14 @@ if ('serviceWorker' in navigator) {
     offer();
     watch();
     registration.addEventListener('updatefound', watch);
+    $('update-now').onclick = () => {
+      if (job) {
+        notice('Hãy dừng phiên đang chạy trước khi cập nhật.');
+        return;
+      }
+      navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {once: true});
+      registration.waiting?.postMessage('activate');
+    };
   }).catch(() => { if (!job) notice('Chưa thể lưu Studio để chạy offline.'); });
 }
 render();
