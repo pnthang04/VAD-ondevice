@@ -21,6 +21,10 @@ Bản POC cho VAD chạy trên thiết bị, ưu tiên tiếng Việt.
 
 Mỗi bản phát hành gồm AAR, POM, Gradle metadata, APK cho `arm64-v8a` và `armeabi-v7a`, `LICENSE` và `SHA256SUMS`. Push nhánh `thang/dev/cd` để chạy thử mà không phát hành.
 
+## v1.3.0-alpha.1 — Tự đo trên máy thật và số liệu với nhận dạng tiếng Việt
+
+Nội dung nằm trong [CHANGELOG.md](../CHANGELOG.md).
+
 ## v1.2.0-alpha.1 — Câu nói hoàn chỉnh và ít báo nhầm
 
 Nội dung nằm trong [CHANGELOG.md](../CHANGELOG.md).

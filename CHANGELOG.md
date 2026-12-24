@@ -2,7 +2,9 @@
 
 Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung ghi chú phát hành do workflow Release trích xuất.
 
-## [Chưa phát hành]
+## [1.3.0-alpha.1]
+
+Bản alpha thêm màn hình tự đo hiệu năng trên điện thoại và số liệu cho thấy VAD giúp gì cho nhận dạng tiếng Việt. API và model của SDK không đổi so với 1.2.0-alpha.1.
 
 ### Thêm mới
 
@@ -10,7 +12,7 @@ Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung g
 
 ### Đánh giá
 
-- Đo tác dụng với nhận dạng tiếng Việt trên bản chép của người. `SENSITIVE` là cấu hình nên dùng trước bộ nhận dạng: từ bị bịa khi có tiếng ồn giảm từ 4,46 xuống 0,15 mỗi phút, WER thấp hơn `DEFAULT` khi có nhạc.
+- Đo tác dụng với nhận dạng tiếng Việt trên bản chép của người. `SENSITIVE` là cấu hình nên dùng trước bộ nhận dạng: từ bị bịa khi có tiếng ồn giảm từ 4,46 xuống 0,15 mỗi phút, WER thấp hơn `DEFAULT` khi có nhạc. Khi nhạc to ngang giọng nói, mọi cấu hình VAD vẫn cho WER cao hơn không dùng VAD (31,5% so với 29,7%).
 - Thêm phép đo tiếng Việt trong nền ồn và nhạc trên 80 video, giao thức khóa trước khi huấn luyện. Bản tinh chỉnh từ Silero giảm bỏ sót 24,0%, không đạt mức 30% đã đặt, nên model trong SDK và bản web không đổi.
 
 ### Sửa số liệu
@@ -20,6 +22,12 @@ Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung g
 ### Sửa lỗi
 
 - VAD Studio báo lỗi mic bằng tiếng Việt, tự tăng âm bản thu nhỏ, có thanh âm lượng nghe và giữ bản thu khi chuyển tab.
+
+### Tải và cài
+
+- Đa số điện thoại hiện nay dùng `vad-sample-1.3.0-alpha.1-arm64-v8a.apk`. Máy 32-bit dùng bản `armeabi-v7a`. APK ký bằng khóa thử nghiệm của CI, nên cần gỡ bản cũ trước khi cài.
+- Mở app, bấm **Kiểm tra máy** rồi **Bắt đầu**. Báo cáo chỉ được gửi đi khi bạn bấm chia sẻ.
+- Kiểm các tệp tải về bằng `sha256sum -c SHA256SUMS`.
 
 ## [1.2.0-alpha.1]
 
