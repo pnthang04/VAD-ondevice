@@ -25,7 +25,7 @@ Vietnamese first. Works offline, and audio never leaves the device.
 maven("https://pnthang04.github.io/VAD-ondevice/maven")
 
 // app/build.gradle.kts
-implementation("io.github.pnthang04.vad:vad:1.2.0-alpha.1")
+implementation("io.github.pnthang04.vad:vad:1.3.0-alpha.1")
 ```
 
 ```kotlin
@@ -68,7 +68,7 @@ In loud music the detector still cuts some speech. `SENSITIVE` cuts less than `D
 
 ## Limitations
 
-- Not measured on a physical phone yet. Android tests run on emulators, so there are no latency, battery or CPU figures for real devices.
+- Not measured on a physical phone yet. Android tests run on emulators, so there are no latency, battery or CPU figures for real devices. The sample app has a device check screen that measures latency, CPU and memory in about 35 seconds.
 - The model is the pretrained Silero VAD, optimized and repackaged. A version fine-tuned for speech under noise missed 24.0% less speech than Silero on 80 unseen videos, short of the 30% target fixed before training, so it is **not shipped**. See the [protocol and full result](docs/protocol.md) (in Vietnamese).
 - With music as loud as the voice, Silero misses 18.9% of Vietnamese speech, against 4.4% on clean speech.
 - It cannot tell the user from another nearby speaker.

@@ -104,7 +104,7 @@ tasks.named("preBuild").configure {
 }
 
 group = "io.github.pnthang04.vad"
-version = "1.2.0-alpha.1"
+version = "1.3.0-alpha.1"
 
 afterEvaluate {
     publishing {

@@ -23,7 +23,7 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.pnthang04.vad:vad:1.2.0-alpha.1")
+    implementation("io.github.pnthang04.vad:vad:1.3.0-alpha.1")
 }
 ```
 
@@ -75,7 +75,7 @@ Nếu host dùng file dependency, tải AAR từ GitHub Releases vào `app/libs/
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(files("libs/vad-1.2.0-alpha.1.aar"))
+    implementation(files("libs/vad-1.3.0-alpha.1.aar"))
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 }
 ```

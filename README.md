@@ -33,7 +33,7 @@
 maven("https://pnthang04.github.io/VAD-ondevice/maven")
 
 // app/build.gradle.kts
-implementation("io.github.pnthang04.vad:vad:1.2.0-alpha.1")
+implementation("io.github.pnthang04.vad:vad:1.3.0-alpha.1")
 ```
 
 ```kotlin
@@ -101,7 +101,7 @@ flowchart LR
 
 ## Giới hạn
 
-- **Chưa đo trên điện thoại thật.** Kiểm thử Android chạy trên emulator, nên chưa có số về độ trễ, pin và CPU của máy thật.
+- **Chưa đo trên điện thoại thật.** Kiểm thử Android chạy trên emulator, nên chưa có số về độ trễ, pin và CPU của máy thật. App mẫu có màn hình **Kiểm tra máy** để tự đo độ trễ, CPU và RAM trong khoảng 35 giây.
 - Model là Silero VAD đã huấn luyện sẵn, được tối ưu và đóng gói lại. Dự án đã thử tinh chỉnh để nghe tốt hơn trong nền ồn. Trên 80 video chưa dùng, bản này bỏ sót ít hơn 24,0%, dưới mức 30% đặt ra trước khi huấn luyện, nên **không được đưa vào sản phẩm**. [Kết quả đầy đủ](docs/protocol.md#kết-quả-trên-tập-test)
 - Khi nhạc to bằng giọng nói, Silero bỏ sót 18,9% lời nói tiếng Việt, so với 4,4% khi giọng sạch.
 - VAD không phân biệt người dùng với người nói bên cạnh.
