@@ -2,6 +2,16 @@
 
 Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung ghi chú phát hành do workflow Release trích xuất.
 
+## [Chưa phát hành]
+
+### Sửa số liệu
+
+- Loại video `vi_050` khỏi phép đo tiếng Việt vì 43 giây lời dẫn bị gán nhãn là không có tiếng nói. Báo nhầm của `DEFAULT` và `PRECISE` là 56,6% và 29,3%, thay cho 63,0% và 38,6% đã ghi ở bản 1.2.0-alpha.1.
+
+### Sửa lỗi
+
+- VAD Studio báo lỗi mic bằng tiếng Việt, tự tăng âm bản thu nhỏ, có thanh âm lượng nghe và giữ bản thu khi chuyển tab.
+
 ## [1.2.0-alpha.1]
 
 Bản alpha giúp ứng dụng nhận nguyên câu nói, giảm báo nhầm và cài SDK bằng một dòng Gradle.

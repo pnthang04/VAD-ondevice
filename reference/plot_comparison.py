@@ -27,7 +27,7 @@ def bar(x, y, width, color):
 
 def figure(result):
     height = TOP + STEP * len(ROWS) + 52
-    parts = [text(24, 32, "Phát hiện tiếng nói trên 20 video tiếng Việt (ViYT-Diar)", 17, weight=700),
+    parts = [text(24, 32, "Phát hiện tiếng nói trên 19 video tiếng Việt (ViYT-Diar)", 17, weight=700),
              text(24, 54, "Ngưỡng 0,5, chưa làm mượt. Vạch mảnh là khoảng tin cậy 95% theo video.", 13, MUTED)]
     for index, (_, name) in enumerate(ROWS):
         parts.append(text(24, TOP + STEP * index + BAR / 2 + 4.5, name, weight=700 if index == 0 else 400))

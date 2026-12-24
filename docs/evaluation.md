@@ -215,6 +215,8 @@ Các khoảng dưới đây là chuỗi frame FP liên tiếp theo nhãn trung �
 | B | `vi_005.wav` | 49,280 | 1,888 |
 | B | `vi_035.wav` | 26,848 | 1,760 |
 
+**Cập nhật 24/12/2026:** đoạn 0–43 giây của `vi_050.wav` đã được xác nhận là sai nhãn. Các bảng trong báo cáo này giữ nguyên số cũ, còn [trang benchmark](benchmarks.md) đã loại video này.
+
 `vi_050.wav` có nhãn speech đầu tiên ở 43,122 s. Cấu hình B có dãy frame FP liên tục từ 0,480 s đến 43,136 s, kéo dài sát mốc nhãn đầu. File này chiếm 26,61% FP của A và 23,31% FP của B. Kiểm tra độ nhạy bỏ riêng file này (không loại khỏi kết quả chính) cho FAR A/B 56,72%/72,09% trên 3,629 phút frame non-speech còn lại. Chênh lệch FAR không tập trung hoàn toàn vào một file. Mở file này và danh sách trên bằng [công cụ sửa nhãn offline](../reference/label_editor.html) để nghe xác minh từng khoảng. Xem [hướng dẫn](data.md#công-cụ-kiểm-tra-và-sửa-nhãn-offline).
 
 ## Kiểm tra chéo resampler hiện tại của app

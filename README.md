@@ -54,18 +54,18 @@ Callback chạy trên luồng nền của SDK và cần trả về nhanh, nên c
 
 ## Kết quả
 
-![So sánh F1 và tỷ lệ báo nhầm trên 20 video tiếng Việt](docs/images/vad-comparison.svg)
+![So sánh F1 và tỷ lệ báo nhầm trên 19 video tiếng Việt](docs/images/vad-comparison.svg)
 
-Trên 20 video tiếng Việt có nhãn người gán, model đạt F1 cao nhất và báo nhầm thấp nhất trong ba bộ đã thử. Tập này nhỏ và các khoảng tin cậy còn chồng nhau. Ở bản ghi phòng họp tiếng Anh, TEN VAD tốt hơn.
+Trên 19 video tiếng Việt có nhãn người gán, model đạt F1 cao nhất và báo nhầm thấp nhất trong ba bộ đã thử. Tập này nhỏ và khoảng tin cậy của F1 còn chồng nhau. Ở bản ghi phòng họp tiếng Anh, TEN VAD tốt hơn. Phần báo nhầm còn lại hầu hết là lệch mép nhãn, nằm trong 200 ms quanh lời nói.
 
-**Giảm báo nhầm.** Cấu hình `PRECISE` được chọn trên các tập không có tiếng Việt, rồi mới chấm trên tập tiếng Việt:
+**Chọn mức báo nhầm.** Cấu hình `PRECISE` được chọn trên các tập không có tiếng Việt, rồi mới chấm trên tập tiếng Việt:
 
 | Cấu hình | F1 | Bỏ sót | Báo nhầm |
 |---|---:|---:|---:|
-| `DEFAULT` | 91,3% | **1,6%** | 63,0% |
-| `PRECISE` | **91,9%** | 6,1% | **38,6%** |
+| `DEFAULT` | 93,3% | **1,6%** | 56,6% |
+| `PRECISE` | **93,7%** | 6,1% | **29,3%** |
 
-Báo nhầm giảm 24,4 điểm (khoảng tin cậy 95% từ 18,7 đến 31,1), đổi lại bỏ sót tăng 4,5 điểm. Phần đệm quanh câu bù lại phần bỏ sót này: các câu SDK trả ra chứa ít nhất 99,9% tiếng nói có nhãn ở cả hai cấu hình.
+Báo nhầm ở đây gồm cả 320 ms mà `DEFAULT` cố ý giữ sau mỗi câu. `PRECISE` hợp khi cần biết chính xác lúc bắt đầu và kết thúc. Nếu lấy nguyên câu, hai cấu hình gần như nhau: cả hai đều giữ ít nhất 99,9% tiếng nói có nhãn.
 
 [Số liệu, cách đo và lệnh chạy lại](docs/benchmarks.md)
 

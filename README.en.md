@@ -45,15 +45,15 @@ Callbacks run on SDK worker threads and must return quickly, so hand recognition
 
 ## Results
 
-Vietnamese, 20 ViYT-Diar videos with human labels, threshold 0.5 without smoothing:
+Vietnamese, 19 ViYT-Diar videos with human labels, threshold 0.5 without smoothing:
 
 | Detector | F1 | False alarms | ROC AUC |
 |---|---:|---:|---:|
-| **This project (Silero, 16 kHz)** | **93.7%** | **31.3%** | **0.921** |
-| TEN VAD | 92.7% | 43.8% | 0.908 |
-| WebRTC, mode 3 | 89.7% | 58.8% | n/a |
+| **This project (Silero, 16 kHz)** | **95.5%** | **20.7%** | **0.957** |
+| TEN VAD | 94.4% | 35.5% | 0.951 |
+| WebRTC, mode 3 | 91.7% | 50.8% | n/a |
 
-Confidence intervals overlap because the set is small. The `PRECISE` preset was selected without any Vietnamese data and lowers false alarms on this set from 63.0% to 38.6%, while misses rise from 1.6% to 6.1%. See [benchmarks](docs/benchmarks.md) for the method, intervals and other languages (in Vietnamese).
+One of the 20 videos is excluded because 43 seconds of clear narration are labelled as non-speech. F1 intervals overlap because the set is small. Most remaining false alarms are boundary differences within 200 ms of labelled speech. The `PRECISE` preset was selected without any Vietnamese data and lowers false alarms on this set from 56.6% to 29.3%, while misses rise from 1.6% to 6.1%. See [benchmarks](docs/benchmarks.md) for the method, intervals and other languages (in Vietnamese).
 
 ## Limitations
 
