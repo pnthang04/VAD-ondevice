@@ -2,9 +2,10 @@ export const RATE = 16000;
 export const FRAME = 512;
 
 export class Detector {
-  constructor(start = .5, end = .35) {
+  constructor(start = .5, end = .35, hold = 10) {
     this.start = Math.fround(start);
     this.end = Math.fround(end);
+    this.hold = hold;
     this.speaking = false;
     this.count = 0;
   }
@@ -12,7 +13,7 @@ export class Detector {
     const p = Math.fround(value);
     const qualifies = this.speaking ? p < this.end : p >= this.start;
     this.count = qualifies ? this.count + 1 : 0;
-    if (this.count < (this.speaking ? 10 : 3)) return null;
+    if (this.count < (this.speaking ? this.hold : 3)) return null;
     this.count = 0;
     this.speaking = !this.speaking;
     return this.speaking ? 'SPEECH_START' : 'SPEECH_END';
@@ -93,8 +94,9 @@ export class Assembler {
   }
 }
 
-export function timeline(frames, start, end) {
-  const detector = new Detector(start, end);
+// hold: silent frames that end a segment. pad: frames of audio kept on both sides.
+export function timeline(frames, start, end, {hold = 10, pad = 0} = {}) {
+  const detector = new Detector(start, end, hold);
   const segments = [];
   const events = [];
   let samples = 0;
@@ -105,10 +107,22 @@ export function timeline(frames, start, end) {
     if (!event) continue;
     events.push({frame: index, event});
     if (detector.speaking) onset = Math.max(0, (index - 2) * FRAME);
-    else segments.push([onset / RATE, (index - 9) * FRAME / RATE]);
+    else segments.push([onset / RATE, (index + 1 - hold) * FRAME / RATE]);
   }
   const duration = samples / RATE;
   if (detector.speaking) segments.push([onset / RATE, duration]);
-  return {events, segments, duration, speaking: detector.speaking};
+  return {events, segments: widen(segments, pad * FRAME / RATE, duration), duration, speaking: detector.speaking};
 }
 
+function widen(segments, padding, duration) {
+  if (!padding) return segments;
+  const result = [];
+  for (const [a, b] of segments) {
+    const start = Math.max(0, a - padding);
+    const end = Math.min(duration, b + padding);
+    const previous = result.at(-1);
+    if (previous && start <= previous[1]) previous[1] = end;
+    else result.push([start, end]);
+  }
+  return result;
+}

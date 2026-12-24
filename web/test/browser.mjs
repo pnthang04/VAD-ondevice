@@ -270,8 +270,8 @@ try {
     range.value = 1;
     range.dispatchEvent(new Event('input'));
   });
-  await waitForText(page, '#start-value', '1.00');
-  await waitForText(page, '#end-value', '1.00');
+  await waitForText(page, '#start-value', '1,00');
+  await waitForText(page, '#end-value', '1,00');
   await page.locator('#preset').selectOption('default');
   await page.locator('#start').evaluate(range => {
     range.value = 1;
@@ -285,6 +285,30 @@ try {
   assert.deepEqual(empty.segments, []);
   assert.equal(empty.thresholds.start, 1);
   assert.ok(empty.durationSeconds > 0);
+  await page.locator('#preset').selectOption('default');
+  await hasSpeech(page);
+  const segmentCount = () => page.locator('#segments button').count();
+  const spokenTime = async () => Number((await page.locator('#speech').textContent()).replace(',', '.').replace(' s', ''));
+  const [before, padded] = [await segmentCount(), await spokenTime()];
+  await page.locator('#pad').evaluate(range => {
+    range.value = 0;
+    range.dispatchEvent(new Event('input'));
+  });
+  await waitForText(page, '#pad-value', '0 ms');
+  assert.ok(await spokenTime() < padded, 'Padding must add audio around each segment');
+  await page.locator('#hold').evaluate(range => {
+    range.value = 1920;
+    range.dispatchEvent(new Event('input'));
+  });
+  await waitForText(page, '#hold-value', '1920 ms');
+  assert.ok(await segmentCount() < before, 'A longer silence must merge segments');
+  assert.equal(await page.locator('#preset').inputValue(), 'custom');
+  await page.locator('#preset').selectOption('precise');
+  await waitForText(page, '#start-value', '0,80');
+  await waitForText(page, '#hold-value', '128 ms');
+  const [preciseDownload] = await Promise.all([page.waitForEvent('download'), page.locator('#json').click()]);
+  assert.deepEqual(JSON.parse(await readFile(await preciseDownload.path(), 'utf8')).thresholds,
+    {start: .8, end: .65, holdMs: 128, paddingMs: 192});
   await page.locator('#preset').selectOption('default');
   await hasSpeech(page);
   for (const id of ['wav', 'json', 'srt']) {

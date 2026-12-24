@@ -5,8 +5,16 @@ import {encodeWav, pcmBlock, subtitles} from './exports.mjs';
 import {openWav} from './wav.mjs';
 
 const $ = id => document.getElementById(id);
-const seconds = value => value.toLocaleString('vi', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' s';
-const milliseconds = value => value.toFixed(2) + ' ms';
+const decimal = (value, digits = 2) => value.toLocaleString('vi', {minimumFractionDigits: digits, maximumFractionDigits: digits});
+const seconds = value => decimal(value) + ' s';
+const milliseconds = value => decimal(value) + ' ms';
+const FRAME_MS = 32;
+const settings = () => ({
+  start: Number($('start').value),
+  end: Number($('end').value),
+  holdMs: Number($('hold').value),
+  paddingMs: Number($('pad').value)
+});
 const Audio = window.AudioContext || window.webkitAudioContext;
 const player = $('player');
 let worker;
@@ -281,11 +289,12 @@ async function capture(kind) {
 
 function render() {
   lastPaint = performance.now();
-  const start = Number($('start').value);
-  const end = Number($('end').value);
-  $('start-value').value = start.toFixed(2);
-  $('end-value').value = end.toFixed(2);
-  result = timeline(frames, start, end);
+  const {start, end, holdMs, paddingMs} = settings();
+  $('start-value').value = decimal(start);
+  $('end-value').value = decimal(end);
+  $('hold-value').value = holdMs + ' ms';
+  $('pad-value').value = paddingMs + ' ms';
+  result = timeline(frames, start, end, {hold: holdMs / FRAME_MS, pad: paddingMs / FRAME_MS});
   const {duration, speaking, segments} = result;
   const last = frames.at(-1);
   const total = segments.reduce((sum, [a, b]) => sum + b - a, 0);
@@ -299,11 +308,11 @@ function render() {
   $('speech').textContent = seconds(total);
   $('frame').textContent = last ? milliseconds(last.ms) : '—';
   $('load').textContent = metrics ? milliseconds(metrics.load) : '—';
-  $('bytes').textContent = metrics ? (metrics.bytes / 1048576).toFixed(2) + ' MiB' : '—';
+  $('bytes').textContent = metrics ? decimal(metrics.bytes / 1048576) + ' MiB' : '—';
   const timings = frames.map(frame => frame.ms).sort((a, b) => a - b);
   const quantile = p => timings[Math.ceil(timings.length * p) - 1];
   $('percentiles').textContent = last ? milliseconds(quantile(.5)) + ' / ' + milliseconds(quantile(.95)) : '—';
-  $('rtf').textContent = last ? (timings.reduce((a, b) => a + b, 0) / (duration * 1000)).toFixed(3) + '×' : '—';
+  $('rtf').textContent = last ? decimal(timings.reduce((a, b) => a + b, 0) / (duration * 1000), 3) + '×' : '—';
   $('saved').textContent = source ? 'Tiết kiệm ' + seconds(duration - total) + ' trong ' + seconds(duration) : 'Phân tích âm thanh để nghe thử và xuất kết quả.';
   const ready = Boolean(source);
   $('original').disabled = !ready;
@@ -366,7 +375,7 @@ $('original').onclick = () => play();
 $('cut').onclick = () => play(result.segments);
 $('wav').onclick = () => download(wave(result.segments), 'studio-cut.wav');
 $('json').onclick = () => download(new Blob([JSON.stringify({
-  thresholds: {start: Number($('start').value), end: Number($('end').value)},
+  thresholds: settings(),
   durationSeconds: result.duration,
   segments: result.segments.map(([start, end]) => ({start, end}))
 }, null, 2)], {type: 'application/json'}), 'studio-segments.json');
@@ -409,15 +418,16 @@ for (const button of document.querySelectorAll('[data-sample]')) {
   }), button.dataset.sample === 'studio' ? 'Mẫu · Studio' : 'Mẫu · Buổi sáng');
 }
 $('preset').onchange = () => {
-  const values = {default: [.5, .35], sensitive: [.25, .15], strict: [.7, .5]};
+  // start, end, silence before a segment ends, padding. The first three match the SDK presets.
+  const values = {default: [.5, .35, 320, 96], sensitive: [.25, .15, 480, 96], precise: [.8, .65, 128, 192]};
   const value = values[$('preset').value];
-  if (value) [$('start').value, $('end').value] = value;
+  if (value) [$('start').value, $('end').value, $('hold').value, $('pad').value] = value;
   render();
 };
-for (const id of ['start', 'end']) {
+for (const id of ['start', 'end', 'hold', 'pad']) {
   $(id).oninput = () => {
     if (id === 'start') $('end').value = Math.min(Number($('end').value), Number($('start').value));
-    else $('start').value = Math.max(Number($('start').value), Number($('end').value));
+    if (id === 'end') $('start').value = Math.max(Number($('start').value), Number($('end').value));
     $('preset').value = 'custom';
     schedulePaint();
   };

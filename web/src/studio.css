@@ -15,6 +15,8 @@ h1{font-size:clamp(38px,7vw,66px);letter-spacing:-.06em;line-height:1.05;margin-
 h2{font-size:18px;margin-bottom:10px}
 p,small,footer,dt{color:var(--muted)}
 a{color:var(--accent)}
+.source{padding:9px 6px;font-weight:650;text-decoration:none}
+.source:hover{text-decoration:underline}
 .privacy{color:var(--accent);background:var(--soft);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700}
 .tabs,.actions,.legend{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .tabs{margin-bottom:14px}
@@ -45,6 +47,7 @@ canvas{display:block;width:100%;height:clamp(175px,24vh,285px);border-radius:12p
 .stats strong,.stats small{display:block}
 .stats strong,dd{font-variant-numeric:tabular-nums}
 .panel label:not(.drop){display:flex;justify-content:space-between;margin-top:12px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
 select,input[type=range]{width:100%;accent-color:var(--accent)}
 input[type=range]{height:28px;margin:0}
 dl{display:grid;grid-template-columns:1fr auto;gap:10px}
@@ -85,6 +88,7 @@ footer{font-size:13px;padding:8px 0}
   header{padding-bottom:8px}
   .brand{gap:7px;font-size:16px;white-space:nowrap}
   .brand img{width:34px;height:34px}
+  .source{display:none}
   header .actions{gap:6px;justify-content:flex-end}
   header button{font-size:13px;padding-inline:8px;min-width:44px}
   .layout,.column{gap:10px}

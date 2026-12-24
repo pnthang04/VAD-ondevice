@@ -17,6 +17,16 @@ test('EOF closes a segment without emitting an end event', () => {
   assert.deepEqual(result.segments, [[0, 1047 / 16000]]);
 });
 
+test('hold ends a segment and padding merges close neighbours', () => {
+  const frames = [0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0].map(p => ({p, valid: 512}));
+  const spans = options => timeline(frames, .5, .35, options).segments.map(span => span.map(value => Math.round(value / .032)));
+  assert.deepEqual(spans({hold: 4}), [[4, 7], [11, 14]]);
+  assert.deepEqual(spans({hold: 5}), [[4, 18]]);
+  assert.deepEqual(spans({hold: 4, pad: 1}), [[3, 8], [10, 15]]);
+  assert.deepEqual(spans({hold: 4, pad: 2}), [[2, 16]]);
+  assert.deepEqual(spans({hold: 4, pad: 9}), [[0, 18]]);
+});
+
 function resample(input, rate, chunk) {
   const output = [];
   const assembler = new Assembler(rate, (frame, valid) => output.push(...frame.subarray(0, valid)));
