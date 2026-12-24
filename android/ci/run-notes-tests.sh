@@ -11,6 +11,10 @@ mkdir -p build/reports
 finish() {
     local status=$?
     timeout 20s adb logcat -d -v raw -s VoiceNotes:I > build/reports/notes-benchmark.log || true
+    for screen in list note; do
+        timeout 20s adb exec-out run-as io.github.pnthang04.vad.notes cat "files/screens/$screen.png" \
+            > "build/reports/notes-$screen.png" || true
+    done
     if [ "$status" -ne 0 ]; then
         collect_emulator_failure build/reports/notes-logcat.txt
         python3 ci/run-checked.py --report "$report" 'Notes instrumentation'

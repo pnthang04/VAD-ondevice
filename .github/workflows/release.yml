@@ -13,8 +13,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  prepare:
+  notes:
     if: github.event.deleted == false
+    uses: ./.github/workflows/notes.yml
+
+  prepare:
+    needs: notes
     runs-on: ubuntu-latest
     # The Android workflow runs three emulator jobs sequentially (60 min each).
     timeout-minutes: 210
@@ -130,6 +134,10 @@ jobs:
           run-id: ${{ steps.android.outputs.run_id }}
           name: vad-sample-release-by-abi
           path: incoming/sample
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: notes-release-apks
+          path: incoming/notes
       - name: Stage versioned binaries and generate checksums
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -141,6 +149,7 @@ jobs:
           cp "$source/vad-$VERSION.aar" "$source/vad-$VERSION.pom" "$source/vad-$VERSION.module" release/files/
           for abi in arm64-v8a armeabi-v7a; do
             cp "incoming/sample/sample-$abi-release.apk" "release/files/vad-sample-$VERSION-$abi.apk"
+            cp "incoming/notes/notes-$abi-release.apk" "release/files/voice-notes-$VERSION-$abi.apk"
           done
           cp LICENSE release/files/LICENSE
           cd release/files

@@ -2,7 +2,10 @@ name: Voice notes app
 
 on:
   workflow_dispatch:
+  # The release workflow runs this for tags and publishes the APKs tested here.
+  workflow_call:
   push:
+    branches: ['**']
     paths:
       - android/notes/**
       - android/vad/src/main/**
@@ -15,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: notes-${{ github.ref }}
+  group: notes-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
