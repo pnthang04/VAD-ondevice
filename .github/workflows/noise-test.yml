@@ -40,7 +40,11 @@ jobs:
           echo "PYTHONPATH=$RUNNER_TEMP/ten-vad/include" >> "$GITHUB_ENV"
       - name: Check the evaluation code and the FireRedVAD features
         run: python -m pytest reference/test_noisy_eval.py reference/test_compare_vads.py -q -rs
-      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      - name: Fetch labelled videos
+        run: |
+          python reference/fetch_human_vad.py
+          python reference/fetch_human_vad.py --manifest reference/vi_test_manifest.json
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         id: cache
         with:
           path: data/nonspeech
@@ -51,10 +55,11 @@ jobs:
           python reference/fetch_nonspeech.py --kind noise --splits dev test
           python reference/fetch_nonspeech.py --kind music --splits dev test
           git diff --exit-code -- reference/nonspeech_manifest.json
-      - name: Fetch labelled videos
-        run: |
-          python reference/fetch_human_vad.py
-          python reference/fetch_human_vad.py --manifest reference/vi_test_manifest.json
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        if: steps.cache.outputs.cache-hit != 'true'
+        with:
+          path: data/nonspeech
+          key: ${{ steps.cache.outputs.cache-primary-key }}
       - name: Choose thresholds on the development split
         run: |
           set -o pipefail
