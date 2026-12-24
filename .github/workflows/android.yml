@@ -273,6 +273,11 @@ jobs:
                   'liveScreenReleasesMicrophoneWhenBackgroundedAndCanRestart'} <= realtime_tests, (
               f'Missing sample realtime tests: {realtime_tests}'
           )
+          check_tests = {case.get('name') for case in cases
+                         if case.get('classname', '').endswith('.DeviceCheckInstrumentedTest')}
+          assert {'packagedModelMatchesTheBundledReference',
+                  'checkRunsToAReportThatSurvivesRecreation',
+                  'leavingTheScreenCancelsAndAllowsAnotherRun'} <= check_tests, f'Missing device check tests: {check_tests}'
           PY
           CI_STEP
       - name: Upload device test reports
