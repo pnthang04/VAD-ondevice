@@ -22,4 +22,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "VADOnDevice"
-include(":vad", ":sample", ":release-smoke")
+include(":vad", ":sample", ":notes", ":release-smoke")

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ghi chú giọng nói</string>
+    <string name="empty">Chưa có ghi chú nào.\n\nBấm nút bên dưới rồi nói, ứng dụng sẽ viết lại thành chữ. Mọi thứ chạy trên máy này và không cần mạng.</string>
+    <string name="create">Ghi chú mới</string>
+    <string name="writing">Đang viết…</string>
+    <string name="licenses">Giấy phép</string>
+    <string name="note_hint">Bấm Ghi rồi nói, hoặc gõ vào đây</string>
+    <string name="record">Ghi</string>
+    <string name="stop">Dừng</string>
+    <string name="ready">Âm thanh không được lưu lại</string>
+    <string name="listening">Đang nghe…</string>
+    <string name="speaking">Đang nghe bạn nói…</string>
+    <string name="stopping">Đang dừng…</string>
+    <plurals name="recognizing">
+        <item quantity="other">Đang viết %1$d câu…</item>
+    </plurals>
+    <string name="share">Chia sẻ</string>
+    <string name="delete">Xóa</string>
+    <string name="delete_question">Xóa ghi chú này? Bạn sẽ không lấy lại được.</string>
+    <string name="cancel">Hủy</string>
+    <string name="open_settings">Mở Cài đặt</string>
+    <string name="mic_permission_needed">Cần quyền micrô</string>
+    <string name="mic_permission_explanation">Ứng dụng cần micrô để nghe bạn đọc ghi chú. Âm thanh được xử lý trên máy và không được lưu lại. Bạn có thể cấp quyền trong Cài đặt.</string>
+    <string name="error_mic">Không mở được micrô. Hãy đóng ứng dụng khác đang dùng micrô rồi thử lại.</string>
+    <string name="error_mic_silenced">Micrô bị hệ thống chặn. Hãy đóng ứng dụng khác đang thu âm rồi thử lại.</string>
+    <string name="error_interrupted">Việc thu âm bị gián đoạn. Hãy bấm Ghi để tiếp tục.</string>
+    <string name="error_recognizer">Không viết được câu vừa nói. Hãy đóng bớt ứng dụng rồi thử lại.</string>
+    <string name="error_too_slow">Máy chưa viết kịp nên đã dừng ghi. Các câu đã nói vẫn đang được viết tiếp.</string>
+</resources>
