@@ -1,0 +1,248 @@
+"""Compare on-device VADs and select a low false alarm preset on held-out languages.
+
+Every detector sees the same 16 kHz PCM16 audio. Decisions are scored on a shared
+10 ms grid, so detectors with 10, 16 and 32 ms frames are treated alike.
+Optional packages (webrtcvad, ten_vad) are used only when they are installed.
+"""
+import argparse
+import json
+import platform
+import time
+from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from fetch_data import sha256
+from fetch_human_vad import MANIFEST, ROOT
+from vad_reference import SAMPLE_RATE as RATE
+
+REPO = Path(__file__).resolve().parents[1]
+MODEL = REPO / "models" / "optimized" / "silero_vad_16k.onnx"
+GRID = RATE // 100
+SEED = 20261224
+REPLICATES = 1000
+DEV = ("indic", "vox", "ami")
+TEST = "viyt"
+# start threshold, end threshold, speech frames, silence frames
+DEFAULT = (0.5, 0.35, 3, 10)
+STARTS = (0.5, 0.6, 0.7, 0.8, 0.9)
+GAPS = (0.15, 0.3)
+HOLDS = (1, 2, 3, 4, 6, 8, 10)
+
+
+def configurations():
+    return [(start, round(start - gap, 2), 3, hold)
+            for start in STARTS for gap in GAPS for hold in HOLDS]
+
+
+def hysteresis(probabilities, config):
+    """Boolean state after each frame, with the same float32 rules as the SDK."""
+    start, end = float(np.float32(config[0])), float(np.float32(config[1]))
+    speech, count, states = False, 0, []
+    for value in np.asarray(probabilities, np.float32).tolist():
+        count = count + 1 if (value < end if speech else value >= start) else 0
+        if count >= config[3 if speech else 2]:
+            speech, count = not speech, 0
+        states.append(speech)
+    return np.array(states, bool)
+
+
+def to_grid(values, hop, samples):
+    """Value of the detector frame that covers the middle of each 10 ms bin."""
+    middles = np.arange(GRID // 2, samples, GRID)
+    return np.asarray(values)[np.minimum(middles // hop, len(values) - 1)]
+
+
+def grid_labels(segments, samples):
+    middles = np.arange(GRID // 2, samples, GRID) / RATE
+    truth = np.zeros(len(middles), bool)
+    for start, end in segments:
+        first, last = np.searchsorted(middles, [start, end])
+        truth[first:last] = True
+    return truth
+
+
+def auc(scores, truth):
+    """Area under the ROC curve with ties handled by average ranks."""
+    positives, negatives = float(np.count_nonzero(truth)), float(np.count_nonzero(~truth))
+    if not positives or not negatives:
+        return None
+    _, inverse, sizes = np.unique(scores, return_inverse=True, return_counts=True)
+    ranks = np.cumsum(sizes) - (sizes - 1) / 2
+    return float((ranks[inverse][truth].sum() - positives * (positives + 1) / 2)
+                 / (positives * negatives))
+
+
+def counts(truth, prediction):
+    return np.array([np.count_nonzero(truth & prediction), np.count_nonzero(~truth & prediction),
+                     np.count_nonzero(truth & ~prediction), np.count_nonzero(~truth & ~prediction)],
+                    dtype=float)
+
+
+def rates(total):
+    tp, fp, fn, tn = total
+    return dict(f1=2 * tp / (2 * tp + fp + fn), miss=fn / (tp + fn), far=fp / (fp + tn))
+
+
+def interval(rows, statistic):
+    """Percentile interval that resamples whole recordings."""
+    rows = np.asarray(rows)
+    picks = np.random.default_rng(SEED).integers(len(rows), size=(REPLICATES, len(rows)))
+    return np.percentile([statistic(rows[pick]) for pick in picks], [2.5, 97.5]).tolist()
+
+
+class Silero:
+    hop = 512
+
+    def __init__(self):
+        import onnxruntime as ort
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = options.inter_op_num_threads = 1
+        self.session = ort.InferenceSession(str(MODEL), options, providers=["CPUExecutionProvider"])
+
+    def scores(self, pcm):
+        state = np.zeros((2, 1, 128), np.float32)
+        window = np.zeros((1, 576), np.float32)
+        output = []
+        for frame in frames(pcm, self.hop):
+            window[0, :64] = window[0, -64:]
+            window[0, 64:] = frame / np.float32(32768)
+            probability, state = self.session.run(None, {"input": window, "state": state})
+            output.append(probability.item())
+        return np.array(output, np.float32)
+
+
+class Ten:
+    hop = 256
+
+    def __init__(self):
+        from ten_vad import TenVad
+        self.create = TenVad
+
+    def scores(self, pcm):
+        detector = self.create(self.hop, 0.5)
+        return np.array([detector.process(frame)[0] for frame in frames(pcm, self.hop)], np.float32)
+
+
+class WebRtc:
+    hop = 160
+
+    def __init__(self, mode):
+        from webrtcvad import Vad
+        self.create, self.mode = Vad, mode
+
+    def scores(self, pcm):
+        detector = self.create(self.mode)
+        return np.array([detector.is_speech(frame.tobytes(), RATE)
+                         for frame in frames(pcm, self.hop)], np.float32)
+
+
+def frames(pcm, size):
+    return np.pad(pcm, (0, -len(pcm) % size)).astype(np.int16).reshape(-1, size)
+
+
+def detectors():
+    factories = {"silero": Silero, "ten": Ten}
+    factories.update({f"webrtc-{mode}": (lambda mode=mode: WebRtc(mode)) for mode in range(4)})
+    available, missing = {}, []
+    for name, factory in factories.items():
+        try:
+            available[name] = factory()
+        except (ImportError, OSError) as error:
+            missing.append(f"{name}: {type(error).__name__}")
+    return available, missing
+
+
+def recordings():
+    from standard_eval import human_pairs
+    for group, path, audio, segments in human_pairs():
+        pcm = np.rint(np.clip(audio, -1, 32767 / 32768) * 32768).astype(np.int16)
+        yield group, path.stem, pcm, grid_labels(segments, len(pcm))
+
+
+def dev_error(rows, config_index):
+    """Mean over datasets of (miss + false alarm rate) / 2, so each dataset counts once."""
+    errors = []
+    for group in DEV:
+        total = rates(np.sum([row[config_index] for g, row in rows if g == group], axis=0))
+        errors.append((total["miss"] + total["far"]) / 2)
+    return float(np.mean(errors))
+
+
+def sweep(item):
+    group, probabilities, truth, samples = item
+    return group, [counts(truth, to_grid(hysteresis(probabilities, config), Silero.hop, samples))
+                   for config in configurations()]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "comparison.json")
+    parser.add_argument("--require", nargs="*", default=[], help="fail when a detector is missing")
+    parser.add_argument("--workers", type=int, default=4)
+    args = parser.parse_args()
+    available, missing = detectors()
+    unmet = [name for name in args.require if name not in available]
+    if unmet:
+        raise SystemExit(f"Missing detectors: {unmet}; {missing}")
+
+    scores, records, elapsed, seconds = defaultdict(list), [], defaultdict(float), 0
+    for group, name, pcm, truth in recordings():
+        seconds += len(pcm) / RATE
+        for detector, instance in available.items():
+            started = time.perf_counter()
+            raw = instance.scores(pcm)
+            elapsed[detector] += time.perf_counter() - started
+            scores[detector, group].append((to_grid(raw, instance.hop, len(pcm)), truth))
+            if detector == "silero":
+                records.append((group, raw, truth, len(pcm)))
+        print(group, name, flush=True)
+
+    result = dict(
+        manifest_sha256=sha256(MANIFEST), model_sha256=sha256(MODEL), grid_ms=10, seed=SEED,
+        replicates=REPLICATES, audio_minutes=seconds / 60, unavailable=missing,
+        platform=platform.platform(), machine=platform.machine(), detectors={}, presets={})
+    for detector in available:
+        entry = dict(real_time_factor=elapsed[detector] / seconds, datasets={})
+        for group in (TEST, *DEV):
+            items = scores[detector, group]
+            rows = [counts(truth, value >= 0.5) for value, truth in items]
+            entry["datasets"][group] = dict(
+                recordings=len(items), **rates(np.sum(rows, axis=0)),
+                f1_ci95=interval(rows, lambda r: rates(r.sum(axis=0))["f1"]),
+                far_ci95=interval(rows, lambda r: rates(r.sum(axis=0))["far"]),
+                auc=None if detector.startswith("webrtc") else
+                auc(np.concatenate([v for v, _ in items]), np.concatenate([t for _, t in items])))
+        result["detectors"][detector] = entry
+
+    configs = configurations()
+    with ProcessPoolExecutor(args.workers) as pool:
+        rows = list(pool.map(sweep, records))
+    errors = [dev_error(rows, index) for index in range(len(configs))]
+    chosen = int(np.argmin(errors))
+    baseline = configs.index(DEFAULT)
+    for name, index in (("default", baseline), ("precise", chosen)):
+        result["presets"][name] = dict(
+            config=configs[index], dev_error=errors[index],
+            datasets={group: rates(np.sum([row[index] for g, row in rows if g == group], axis=0))
+                      for group in (TEST, *DEV)})
+    # Paired by recording: both presets are evaluated on the same resampled files.
+    pairs = [np.stack([row[baseline], row[chosen]]) for group, row in rows if group == TEST]
+    result["presets"]["change_on_test"] = {
+        key: dict(value=float(difference(np.array(pairs), key)),
+                  ci95=interval(pairs, lambda r, key=key: difference(r, key)))
+        for key in ("f1", "miss", "far")}
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(args.output)
+
+
+def difference(pairs, key):
+    before, after = pairs.sum(axis=0)
+    return rates(after)[key] - rates(before)[key]
+
+
+if __name__ == "__main__":
+    main()
