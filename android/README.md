@@ -49,7 +49,9 @@ AudioRecord ưu tiên nguồn `VOICE_RECOGNITION`, thử PCM16 mono 16 kHz, 48 k
 
 Dùng `SileroVad(modelPath)` hoặc `SileroVad.fromAsset(assets, "silero_vad.onnx")`. Hàm `process(frame)` nhận `FloatArray` đúng 512 mẫu mono 16 kHz đã chuẩn hóa trong [-1, 1]. Mỗi instance sở hữu một stream. `process()`, `reset()` và `close()` được tuần tự hóa nội bộ. Caller cung cấp frame theo thứ tự thời gian và giữ nguyên mảng trong lúc gọi. Gọi `reset()` khi bắt đầu stream mới và `close()` khi kết thúc. `VadEventDetector` cung cấp hysteresis theo ngưỡng trong [spec](../docs/spec.md), có thể truyền tham số khi khởi tạo.
 
-Cần CI xác nhận build, test JVM và instrumentation test (`gradle :vad:connectedDebugAndroidTest`). Cần thiết bị thật để đo độ trễ, CPU, pin, thử thu âm và đánh giá chất lượng resample trên tiếng Việt.
+Để nhận nguyên câu nói, dùng `VadUtteranceListener` hoặc `UtteranceSegmenter`. `VadConfig` có ba cấu hình sẵn. Xem [hướng dẫn tích hợp](../docs/integration.md#nhận-nguyên-câu-nói).
+
+CI chạy build, test JVM và instrumentation test (`gradle :vad:connectedDebugAndroidTest`) trên emulator. Vẫn cần thiết bị thật để đo độ trễ, CPU, pin, thử thu âm và đánh giá chất lượng resample trên tiếng Việt.
 
 
 ## Cổng kiểm thử release trên CI

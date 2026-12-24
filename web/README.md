@@ -1,6 +1,8 @@
 # VAD Studio
 
-Studio chạy trên HTTPS hoặc localhost. Chọn **Trực tiếp** để thử mic, hoặc **Tệp âm thanh** để chọn tệp, ghi 10 giây và thử hai đoạn giọng tiếng Việt tổng hợp. Trình duyệt giữ audio trong bộ nhớ phiên. Có thể nghe từng đoạn, so sánh bản đầy đủ với bản cắt và xuất WAV, JSON hoặc SRT.
+[Mở Studio](https://pnthang04.github.io/VAD-ondevice/). Bản tự dựng cần HTTPS hoặc localhost. Chọn **Trực tiếp** để thử mic, hoặc **Tệp âm thanh** để chọn tệp, ghi 10 giây và thử hai đoạn giọng tiếng Việt tổng hợp. Trình duyệt giữ audio trong bộ nhớ phiên. Có thể nghe từng đoạn, so sánh bản đầy đủ với bản cắt và xuất WAV, JSON hoặc SRT.
+
+Phần **Độ nhạy** có các cấu hình sẵn và bốn thanh chỉnh: ngưỡng bắt đầu, ngưỡng kết thúc, **Chờ im lặng** (32–1.920 ms) và **Đệm hai đầu** (0–480 ms). Chỉnh lại không cần phân tích lại tệp. Chọn **Ít báo nhầm** khi nền có nhạc hoặc tiếng ồn, xem [số đo](../docs/benchmarks.md#cấu-hình-ít-báo-nhầm).
 
 Trên iPhone, mở Studio trong Safari và dùng **Chia sẻ → Thêm vào MH chính**. Trên Chromium, nút **Cài ứng dụng** xuất hiện khi trình duyệt cung cấp lời mời cài đặt. Chờ lượt mở đầu tải xong tài nguyên để sử dụng offline.
 
@@ -8,7 +10,7 @@ Trên iPhone, mở Studio trong Safari và dùng **Chia sẻ → Thêm vào MH c
 
 Workflow **Web** chạy unit test, dựng bản tĩnh, chạy Chromium với mic giả, kiểm parity, quyền mic, offline, kích thước màn hình và xuất tệp. Artifact **web-demo** chứa ảnh, video và GIF. Các lần chạy từ `main` và `thang/dev/web` cập nhật ảnh và GIF trên `ci/demo-assets`.
 
-Lệnh CI lần lượt là `node --test web/test/*.test.mjs`, `node web/build.mjs --test`, `node web/.tools/playwright-core/cli.js install --with-deps chromium` và `node web/test/browser.mjs`. Build dùng Node 22, Python 3, tar, eSpeak NG và FFmpeg. Thư mục xuất bản là `web/dist`. Chọn **GitHub Actions** làm nguồn triển khai trong **Settings → Pages** của repo.
+Lệnh CI lần lượt là `node --test web/test/*.test.mjs`, `node web/build.mjs --test`, `node web/.tools/playwright-core/cli.js install --with-deps chromium` và `node web/test/browser.mjs`. Build dùng Node 22, Python 3, tar, eSpeak NG và FFmpeg. Thư mục xuất bản là `web/dist`. Trang còn phục vụ kho Maven của SDK Android tại `/maven`, dựng từ các bản trên GitHub Releases. Chọn **GitHub Actions** làm nguồn triển khai trong **Settings → Pages** của repo.
 
 ## Phạm vi kết quả
 
