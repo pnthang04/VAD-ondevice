@@ -128,7 +128,7 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ steps.android.outputs.run_id }}
-          name: vad-sample-debug
+          name: vad-sample-release-by-abi
           path: incoming/sample
       - name: Stage versioned binaries and generate checksums
         env:
@@ -139,10 +139,12 @@ jobs:
           mkdir release/files
           source="incoming/maven/io/github/pnthang04/vad/vad/$VERSION"
           cp "$source/vad-$VERSION.aar" "$source/vad-$VERSION.pom" "$source/vad-$VERSION.module" release/files/
-          cp incoming/sample/sample-debug.apk "release/files/vad-sample-$VERSION-debug.apk"
+          for abi in arm64-v8a armeabi-v7a; do
+            cp "incoming/sample/sample-$abi-release.apk" "release/files/vad-sample-$VERSION-$abi.apk"
+          done
           cp LICENSE release/files/LICENSE
           cd release/files
-          sha256sum "vad-$VERSION.aar" "vad-$VERSION.pom" "vad-$VERSION.module" "vad-sample-$VERSION-debug.apk" LICENSE > SHA256SUMS
+          sha256sum -- *.aar *.pom *.module *.apk LICENSE > SHA256SUMS
           sha256sum --check SHA256SUMS
           cd ..
           printf '\n[CI Android và reference](%s/%s/actions/runs/%s) · Commit `%s`\n' \
@@ -189,3 +191,15 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
             --verify-tag --title "$GITHUB_REF_NAME" --notes-file release/notes.md \
             "${flags[@]}" release/files/*
+
+  maven:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      # Releases created with GITHUB_TOKEN do not start other workflows by themselves.
+      - name: Redeploy Pages with the new Maven version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run web.yml --repo "$GITHUB_REPOSITORY" --ref main
