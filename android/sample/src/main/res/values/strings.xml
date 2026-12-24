@@ -23,6 +23,7 @@
     <string name="sensitivity_choice">Độ nhạy · %1$s</string>
     <string name="default_mode">Mặc định</string>
     <string name="sensitive_mode">Nhạy</string>
+    <string name="precise_mode">Ít báo nhầm</string>
     <string name="cancel">Hủy</string>
     <string name="start">Bắt đầu</string>
     <string name="stop">Dừng</string>

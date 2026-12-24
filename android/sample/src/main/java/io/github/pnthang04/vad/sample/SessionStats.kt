@@ -1,5 +1,6 @@
 package io.github.pnthang04.vad.sample
 
+import io.github.pnthang04.vad.VadConfig
 import io.github.pnthang04.vad.VadEvent
 
 internal const val FRAME_SAMPLES = 512
@@ -9,15 +10,15 @@ private const val HISTORY_SAMPLES = SAMPLE_RATE * HISTORY_SECONDS
 private const val HISTORY_FRAMES = HISTORY_SAMPLES / FRAME_SAMPLES + 1
 private const val RECENT_SEGMENTS = 8
 
-enum class Sensitivity(
-    val start: Float,
-    val end: Float,
-    val silenceFrames: Int,
-) {
-    DEFAULT(0.50f, 0.35f, 10),
-    SENSITIVE(0.25f, 0.15f, 15);
+enum class Sensitivity(val config: VadConfig, val label: Int) {
+    DEFAULT(VadConfig.DEFAULT, R.string.default_mode),
+    SENSITIVE(VadConfig.SENSITIVE, R.string.sensitive_mode),
+    PRECISE(VadConfig.PRECISE, R.string.precise_mode);
 
-    val speechFrames: Int get() = 3
+    val start: Float get() = config.startThreshold
+    val end: Float get() = config.endThreshold
+    val speechFrames: Int get() = config.minSpeechFrames
+    val silenceFrames: Int get() = config.minSilenceFrames
 }
 
 internal data class SpeechSegment(val start: Long, val end: Long) {

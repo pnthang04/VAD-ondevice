@@ -154,8 +154,7 @@ internal class VadScreen(
     }
 
     fun selectSensitivity(sensitivity: Sensitivity) {
-        val mode = if (sensitivity == Sensitivity.DEFAULT) R.string.default_mode else R.string.sensitive_mode
-        sensitivityButton.text = activity.getString(R.string.sensitivity_choice, activity.getString(mode))
+        sensitivityButton.text = activity.getString(R.string.sensitivity_choice, activity.getString(sensitivity.label))
         if (selectedSensitivity != sensitivity) {
             selectedSensitivity = sensitivity
             show(SessionStats(sensitivity).snapshot(), sensitivity)

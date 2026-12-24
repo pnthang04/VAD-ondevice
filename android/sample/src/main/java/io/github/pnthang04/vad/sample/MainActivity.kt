@@ -90,10 +90,7 @@ class MainActivity : VadActivity() {
                         completeStream(stream, errorMessage)
                     }
                 },
-                startThreshold = sensitivity.start,
-                endThreshold = sensitivity.end,
-                minSpeechFrames = sensitivity.speechFrames,
-                minSilenceFrames = sensitivity.silenceFrames,
+                config = sensitivity.config,
             )
             engine.start()
             return engine::close

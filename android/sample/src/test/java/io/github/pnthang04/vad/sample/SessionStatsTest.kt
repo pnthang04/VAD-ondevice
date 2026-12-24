@@ -25,6 +25,10 @@ private fun sensitivityPresetsMatchRequiredParameters() {
     check(Sensitivity.SENSITIVE.end == 0.15f)
     check(Sensitivity.SENSITIVE.speechFrames == 3)
     check(Sensitivity.SENSITIVE.silenceFrames == 15)
+    check(Sensitivity.PRECISE.start == 0.80f)
+    check(Sensitivity.PRECISE.end == 0.65f)
+    check(Sensitivity.PRECISE.speechFrames == 3)
+    check(Sensitivity.PRECISE.silenceFrames == 4)
 }
 
 private fun segmentUsesConfirmedRunBoundaries() {

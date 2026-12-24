@@ -42,17 +42,18 @@ abstract class VadActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val preferences = getSharedPreferences("vad", MODE_PRIVATE)
-        sensitivity = if (preferences.getBoolean("sensitive", false)) Sensitivity.SENSITIVE else Sensitivity.DEFAULT
+        val saved = preferences.getString("sensitivity", null)
+        sensitivity = Sensitivity.entries.find { it.name == saved } ?: Sensitivity.DEFAULT
         screen = VadScreen(this, replay, sensitivity, {
             if (stream == null) onStartRequested() else stopStream()
         }, {
             if (stream == null) {
-                val labels = arrayOf(getString(R.string.default_mode), getString(R.string.sensitive_mode))
+                val labels = Sensitivity.entries.map { getString(it.label) }.toTypedArray()
                 AlertDialog.Builder(this)
                     .setTitle(R.string.sensitivity)
                     .setSingleChoiceItems(labels, sensitivity.ordinal) { dialog, which ->
                         sensitivity = Sensitivity.entries[which]
-                        preferences.edit().putBoolean("sensitive", sensitivity == Sensitivity.SENSITIVE).apply()
+                        preferences.edit().putString("sensitivity", sensitivity.name).apply()
                         screen.selectSensitivity(sensitivity)
                         dialog.dismiss()
                     }
