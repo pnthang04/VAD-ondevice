@@ -43,5 +43,15 @@ def test_dev_error_weights_datasets_equally_and_ignores_the_test_set():
     assert compare.dev_error(rows, 0) == pytest.approx(1 / 3)
 
 
+def test_utterance_coverage_counts_speech_outside_the_delivered_audio():
+    # Two isolated speech frames never start a turn; the later run is delivered with padding.
+    probabilities = np.array([1, 1] + [0] * 60 + [1] * 10 + [0] * 50, np.float32)
+    samples = len(probabilities) * compare.Silero.hop
+    truth = compare.to_grid(probabilities > 0.5, compare.Silero.hop, samples)
+    result = compare.coverage([("viyt", probabilities, truth, samples)], (0.5, 0.35, 3))["viyt"]
+    assert result["utterances"] == 1
+    assert result["speech_lost"] == pytest.approx(2 / 12, abs=0.02)
+
+
 def test_default_preset_is_part_of_the_search():
     assert compare.DEFAULT in compare.configurations()

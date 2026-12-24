@@ -16,6 +16,7 @@ import numpy as np
 
 from fetch_data import sha256
 from fetch_human_vad import MANIFEST, ROOT
+from utterances import utterances
 from vad_reference import SAMPLE_RATE as RATE
 
 REPO = Path(__file__).resolve().parents[1]
@@ -177,6 +178,20 @@ def sweep(item):
                    for config in configurations()]
 
 
+def coverage(records, vad):
+    """Labelled speech left out of the utterances that the SDK would deliver, per dataset."""
+    totals = defaultdict(lambda: np.zeros(3))
+    for group, probabilities, truth, samples in records:
+        kept = np.zeros(len(probabilities), bool)
+        spans = utterances(probabilities.tolist(), vad)
+        for first, last, _ in spans:
+            kept[first:last] = True
+        kept = to_grid(kept, Silero.hop, samples)
+        totals[group] += np.count_nonzero(truth & ~kept), np.count_nonzero(truth), len(spans)
+    return {group: dict(speech_lost=lost / speech, utterances=int(count))
+            for group, (lost, speech, count) in totals.items()}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "comparison.json")
@@ -234,6 +249,8 @@ def main():
         key: dict(value=float(difference(np.array(pairs), key)),
                   ci95=interval(pairs, lambda r, key=key: difference(r, key)))
         for key in ("f1", "miss", "far")}
+    result["utterances"] = {name: coverage(records, configs[index][:3])
+                            for name, index in (("default", baseline), ("precise", chosen))}
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(args.output)

@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - reference/compare_vads.py
+      - reference/utterances.py
       - reference/human_vad_manifest.json
       - models/optimized/silero_vad_16k.onnx
       - .github/workflows/benchmark.yml
@@ -61,6 +62,7 @@ jobs:
               lines.append(f"| {name} | {row['f1']:.4f} | {row['miss']:.4f} | {row['far']:.4f} | {area} | {entry['real_time_factor']:.5f} |")
               print(f"::notice title={name}::{json.dumps(entry)}")
           print(f"::notice title=presets::{json.dumps(result['presets'])}")
+          print(f"::notice title=utterances::{json.dumps(result['utterances'])}")
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
               summary.write('### ViYT-Diar\n\n' + '\n'.join(lines) + '\n')
           PY
