@@ -15,11 +15,13 @@ Rà nhãn và đo lại ngày 24/12/2026 cho thấy Silero gần như không bá
 
 **Vòng 1, đã xong: không đạt.** [Tinh chỉnh Silero](../reference/finetune.py) theo cách model gốc nghe bản sạch để làm đáp án. Trên 80 video test, bỏ sót khó giảm 24,0% trong khi điều kiện khóa trước là 30%. [Kết quả](protocol.md#kết-quả-trên-tập-test). Sản phẩm giữ nguyên Silero.
 
+**Tác dụng với nhận dạng tiếng Việt, đã đo.** [Kết quả](benchmarks.md#tác-dụng-với-nhận-dạng-tiếng-việt): cấu hình `SENSITIVE` có sẵn cho WER ngang bản tinh chỉnh khi có nhạc, và phần lớn lỗi khi nền to đến từ bộ nhận dạng. Vì vậy **không mở vòng 2 huấn luyện** cho đến khi dữ liệu điện thoại thật cho thấy cần.
+
 Việc tiếp theo:
 
-1. Đo tác dụng của VAD với một bộ nhận dạng tiếng Việt, để biết lỗi nào của VAD thật sự gây hại.
-2. Đo trên điện thoại thật và thu tập giọng nói bằng điện thoại. Tập này cũng là tập test mới cho vòng sau, vì tập cũ đã dùng xong.
-3. Chỉ mở vòng 2 khi đã có tập test mới và điều kiện đạt được khóa lại từ đầu.
+1. Đo trên điện thoại thật bằng màn hình **Kiểm tra máy** của app mẫu, ít nhất ba máy.
+2. App ghi chú giọng nói ngoại tuyến dùng SDK, để thử trong tình huống thật.
+3. Thu tập giọng nói bằng điện thoại. Đây cũng là tập test mới nếu sau này huấn luyện tiếp.
 
 PyTorch và `onnx` chỉ dùng trên CI hoặc Colab để huấn luyện, không nằm trong SDK, app hay bản web.
 

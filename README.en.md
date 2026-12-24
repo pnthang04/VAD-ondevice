@@ -36,7 +36,7 @@ val vad = RealtimeVad(context, object : VadUtteranceListener {
     override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long) = Unit
     override fun onError(error: Throwable) = Unit
     override fun onStopped() = Unit
-}, VadConfig.DEFAULT)
+}, VadConfig.SENSITIVE)
 
 vad.start() // after RECORD_AUDIO is granted
 ```
@@ -54,6 +54,17 @@ Vietnamese, 19 ViYT-Diar videos with human labels, threshold 0.5 without smoothi
 | WebRTC, mode 3 | 91.7% | 50.8% | n/a |
 
 One of the 20 videos is excluded because 43 seconds of clear narration are labelled as non-speech. F1 intervals overlap because the set is small. Most remaining false alarms are boundary differences within 200 ms of labelled speech. The `PRECISE` preset was selected without any Vietnamese data and lowers false alarms on this set from 56.6% to 29.3%, while misses rise from 1.6% to 6.1%. See [benchmarks](docs/benchmarks.md) for the method, intervals and other languages (in Vietnamese).
+
+In front of a Vietnamese speech recognizer (74 minutes of read speech with human transcripts, 52 minutes of noise):
+
+| | No VAD | `SENSITIVE` |
+|---|---:|---:|
+| Invented words per minute, noise only | 4.46 | **0.15** |
+| Audio sent to the recognizer, noise only | 100% | **2.1%** |
+| Word error rate, clean speech | 8.0% | **6.8%** |
+| Word error rate, music as loud as the voice | **29.7%** | 31.5% |
+
+In loud music the detector still cuts some speech. `SENSITIVE` cuts less than `DEFAULT`, so it is the recommended preset for recognition.
 
 ## Limitations
 

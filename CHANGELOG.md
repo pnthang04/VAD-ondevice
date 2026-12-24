@@ -6,6 +6,7 @@ Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung g
 
 ### Đánh giá
 
+- Đo tác dụng với nhận dạng tiếng Việt trên bản chép của người. `SENSITIVE` là cấu hình nên dùng trước bộ nhận dạng: từ bị bịa khi có tiếng ồn giảm từ 4,46 xuống 0,15 mỗi phút, WER thấp hơn `DEFAULT` khi có nhạc.
 - Thêm phép đo tiếng Việt trong nền ồn và nhạc trên 80 video, giao thức khóa trước khi huấn luyện. Bản tinh chỉnh từ Silero giảm bỏ sót 24,0%, không đạt mức 30% đã đặt, nên model trong SDK và bản web không đổi.
 
 ### Sửa số liệu
