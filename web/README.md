@@ -14,7 +14,9 @@ Lệnh CI lần lượt là `node --test web/test/*.test.mjs`, `node web/build.m
 
 ## Phạm vi kết quả
 
-Giới hạn phiên mic trực tiếp là 10 phút. Studio nhận WAV PCM 16-bit mono hoặc stereo, 16–192 kHz, tối đa 60 MiB và 15 phút. Studio kiểm giới hạn trước khi phân tích và đọc từng khối PCM. Bản gốc và WAV cắt giữ nguyên số kênh. Khi có phiên bản PWA mới, đóng mọi tab và cửa sổ Studio rồi mở lại để cập nhật. Nếu tab ra nền, mất thiết bị hoặc quá tải, Studio dừng thu và giải phóng mic.
+Giới hạn phiên mic trực tiếp là 10 phút. Studio nhận WAV PCM 16-bit mono hoặc stereo, 16–192 kHz, tối đa 60 MiB và 15 phút. Studio kiểm giới hạn trước khi phân tích và đọc từng khối PCM. Bản gốc và WAV cắt giữ nguyên số kênh. Khi có phiên bản mới, bấm **Cập nhật ngay**. Nếu tab ra nền hoặc mic bị ngắt, Studio dừng thu, giải phóng mic và giữ lại phần đã ghi. Nếu máy xử lý không kịp, phiên thu bị hủy.
+
+Bản thu nhỏ được tự tăng âm khi nghe, tối đa 30 dB, có bộ giới hạn để tránh vỡ tiếng. Chỉnh thêm bằng **Âm lượng nghe**. Tệp xuất và kết quả phân tích dùng âm thanh gốc.
 
 Thời gian nạp gồm đọc model và khởi tạo phiên WASM. p50/p95 và hệ số thời gian thực dùng thời gian xử lý model và ghi nhận kết quả từng frame trong Worker, tính riêng với thu mic, FIR và hiển thị. Hệ số bằng tổng thời gian xử lý chia thời lượng audio. Mốc đoạn dùng giây tính từ đầu nguồn, gồm cả đoạn đóng khi hết nguồn. SRT ghi số đoạn, không tạo bản chép lời.
 
