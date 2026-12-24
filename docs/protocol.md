@@ -44,11 +44,33 @@ Model mới chỉ thay Silero khi đạt **tất cả** trên tập test:
 2. Bỏ sót trên tiếng nói sạch tăng không quá 0,5 điểm phần trăm.
 3. Báo nhầm gộp tăng không quá 1 điểm phần trăm.
 4. Số lần báo nhầm mỗi giờ trên tiếng ồn và trên nhạc không quá 1,25 lần Silero.
-5. Kích thước không quá 1,25 MB, cùng cấu trúc tính toán nên tốc độ không đổi.
+5. Tệp không lớn hơn model đang dùng (1.250.150 byte), cùng cấu trúc tính toán nên tốc độ không đổi.
 
 Không đạt thì giữ Silero và công bố kết quả âm.
 
 Tập test chỉ chạy **một lần** cho một ứng viên đã chốt cả trọng số lẫn ngưỡng. Các VAD khác chạy cùng lượt đó.
+
+## Ứng viên đã khóa
+
+Khóa ngày 24/12/2026, trước khi chạy tập test.
+
+| Mục | Giá trị |
+|---|---|
+| Tệp | [`models/vad_noise_robust_16k.onnx`](../models/vad_noise_robust_16k.onnx) |
+| SHA-256 | `a0a9d788eb1704ab6c35c5f449b0d41551598f3ae1c0a68461c5efc66b2e2d2e` |
+| Ngưỡng | 0,5 |
+| Cách tạo | Tinh chỉnh mọi lớp học được trên FLEURS tiếng Việt trộn MUSAN `train`, 6.000 bước, mỗi bước 64 đoạn 16 giây. Lấy 40% trọng số mới và 60% trọng số Silero gốc, rồi dịch đầu ra để điểm vận hành nằm ở 0,5 |
+
+Kết quả trên tập phát triển, cũng là tập dùng để chọn ứng viên nên **không phải bằng chứng cuối**:
+
+| Chỉ số | Silero | Ứng viên |
+|---|---:|---:|
+| Bỏ sót khó | 14,3% | 9,2% |
+| Bỏ sót, tiếng nói sạch | 3,8% | 4,0% |
+| Báo nhầm gộp | 6,1% | 6,1% |
+| Báo nhầm mỗi giờ, tiếng ồn / nhạc | 21,9 / 21,6 | 14,6 / 7,2 |
+
+Đã thử và không chọn: bản train 1.500 bước (bỏ sót khó 10,1% khi pha 50%), bản thêm sách nói và buổi họp tiếng Anh (9,7% đến 9,8%), và mọi bản không pha với trọng số gốc vì bỏ sót giọng sạch tăng tới 5,6–6,4%.
 
 ## Giới hạn
 
@@ -59,3 +81,4 @@ Tập test chỉ chạy **một lần** cho một ứng viên đã chốt cả t
 ## Nhật ký
 
 - 24/12/2026: bản đầu.
+- 24/12/2026, trước khi chạy test: khóa ứng viên. Điều kiện 5 ghi lại theo số byte vì tệp Silero đang dùng nặng 1.250.150 byte, tức 1,25 MB khi làm tròn.
