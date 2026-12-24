@@ -4,10 +4,6 @@ name: Recognition impact
 # lower word error rate than DEFAULT, with a 95% interval that excludes zero? All other figures are descriptive.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - reference/asr_impact.py
-      - .github/workflows/asr-impact.yml
 
 permissions:
   contents: read
