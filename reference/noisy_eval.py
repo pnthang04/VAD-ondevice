@@ -105,6 +105,15 @@ def evaluate(job):
         for detector, instance in DETECTORS.items()}
 
 
+def listen(item):
+    """Scores of every detector on one recording without speech."""
+    kind, source, path = item
+    with wave.open(str(path)) as audio:
+        pcm = np.frombuffer(audio.readframes(audio.getnframes()), "<i2")
+    return kind, source, len(pcm) / RATE, {name: (instance.scores(pcm), instance.hop)
+                                           for name, instance in DETECTORS.items()}
+
+
 def matched_threshold(rows, detector, target):
     """Lowest threshold whose false alarm rate over all conditions does not exceed the target."""
     values = np.sort(np.concatenate([scores[detector][~truth] for _, _, truth, scores in rows]))[::-1]
@@ -151,8 +160,12 @@ def main():
     mask, files = json.loads(MASK.read_text()), backgrounds(args.split)
     jobs = [(e["row"], e["name"], condition, files, mask.get(e["name"], []))
             for condition in CONDITIONS for e in entries]
+    compare.detectors()  # download missing baselines once, before the workers start
     with ProcessPoolExecutor(args.workers, initializer=start, initargs=(candidates,)) as pool:
         rows = list(pool.map(evaluate, jobs, chunksize=4))
+        sources = json.loads(compare.NONSPEECH.read_text())
+        silent = list(pool.map(listen, [(kind, sources[path.stem]["group"], path)
+                                        for kind, paths in files.items() for path in paths], chunksize=4))
     detectors = list(rows[0][3])
     names = [e["name"] for e in entries]
 
@@ -186,9 +199,14 @@ def main():
             entry["conditions"][label(condition)] = dict(
                 miss=float(np.mean(~hit[truth])), false_alarm=float(np.mean(hit[~truth])),
                 auc=None if name.startswith("webrtc") else compare.auc(values, truth))
+        # Turns started per hour on recordings without any speech, at the same threshold.
+        entry["alarms"] = {kind: compare.alarm_rates([
+            (source, *compare.false_alarms(scores[name][0], scores[name][1], thresholds[name]), seconds)
+            for k, source, seconds, scores in silent if k == kind]) for kind in files}
         result["detectors"][name] = entry
         print(f"{name:12s} thr {thresholds[name]:.3f} hard miss {entry['hard_miss']:.4f} "
-              f"clean miss {entry['clean_miss']:.4f} false alarm {entry['false_alarm']:.4f}", flush=True)
+              f"clean miss {entry['clean_miss']:.4f} false alarm {entry['false_alarm']:.4f} alarms/h "
+              + " ".join(f"{kind} {value['alarms_per_hour']:.1f}" for kind, value in entry["alarms"].items()), flush=True)
     args.output.write_text(json.dumps(result, indent=1) + "\n", newline="\n")
 
 

@@ -40,3 +40,18 @@ def test_development_and_test_videos_are_disjoint():
     dev, test = ({e["name"] for e in json.loads(noisy.MANIFESTS[s].read_text()) if e["dataset"] == "viyt"}
                  for s in ("dev", "test"))
     assert len(dev) == 20 and len(test) == 80 and not dev & test
+
+
+def test_firered_features_match_the_official_library():
+    knf = pytest.importorskip("kaldi_native_fbank")
+    import firered
+    options = knf.FbankOptions()
+    options.frame_opts.samp_freq = 16000
+    options.frame_opts.dither = 0
+    options.frame_opts.snip_edges = True
+    options.mel_opts.num_bins = 80
+    pcm = (np.random.default_rng(2).standard_normal(16000) * np.linspace(5, 6000, 16000)).astype(np.int16)
+    official = knf.OnlineFbank(options)
+    official.accept_waveform(16000, pcm.astype(np.float32).tolist())
+    expected = np.stack([official.get_frame(i) for i in range(official.num_frames_ready)])
+    np.testing.assert_allclose(firered.filter_banks(pcm, firered.mel_filters()), expected, atol=2e-3)

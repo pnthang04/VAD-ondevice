@@ -123,8 +123,9 @@ def fetch_record(entry, root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=ROOT)
+    parser.add_argument("--manifest", type=Path, default=MANIFEST)
     args = parser.parse_args()
-    entries = json.loads(MANIFEST.read_text(encoding="utf-8"))
+    entries = json.loads(args.manifest.read_text(encoding="utf-8"))
     if sum(e["audio"]["size"] + sum(l["size"] for l in e["labels"]) for e in entries) > BUDGET:
         raise ValueError("Selection exceeds download budget")
     successful = []

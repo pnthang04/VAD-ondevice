@@ -4,6 +4,7 @@ The published ONNX model is downloaded from the official repository. The 80 filt
 the Kaldi definition that the model was trained with. It is not part of the product.
 """
 import hashlib
+import os
 import struct
 import urllib.request
 from pathlib import Path
@@ -26,8 +27,11 @@ def model_files():
     for name, digest in FILES.items():
         path = CACHE / name
         if not path.exists():
+            # Several processes may start together, so a file only appears once it is complete.
+            partial = path.with_name(f"{name}.{os.getpid()}")
             with urllib.request.urlopen(SOURCE + name, timeout=60) as response:
-                path.write_bytes(response.read())
+                partial.write_bytes(response.read())
+            partial.replace(path)
         if hashlib.sha256(path.read_bytes()).hexdigest() != digest:
             raise OSError("checksum mismatch: " + name)
     return [CACHE / name for name in FILES]
