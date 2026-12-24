@@ -4,6 +4,10 @@ Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung g
 
 ## [Chưa phát hành]
 
+### Thêm mới
+
+- App mẫu có màn hình **Kiểm tra máy**: đo độ trễ, CPU, RAM và độ khớp với bản tham chiếu trong khoảng 35 giây, không dùng mic, rồi cho chia sẻ báo cáo.
+
 ### Đánh giá
 
 - Thêm phép đo tiếng Việt trong nền ồn và nhạc trên 80 video, giao thức khóa trước khi huấn luyện. Bản tinh chỉnh từ Silero giảm bỏ sót 24,0%, không đạt mức 30% đã đặt, nên model trong SDK và bản web không đổi.
