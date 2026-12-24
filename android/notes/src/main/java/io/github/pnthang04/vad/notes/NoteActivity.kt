@@ -44,6 +44,12 @@ internal class NoteActivity : Activity(), Dictation.Screen {
         changed()
     }
 
+    // The list starts before this screen stops, and it removes notes that are still empty by then.
+    override fun onPause() {
+        saveEdits()
+        super.onPause()
+    }
+
     override fun onStop() {
         saveEdits()
         if (dictation.screen === this) dictation.screen = null

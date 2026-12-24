@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
 import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
@@ -14,9 +15,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import io.github.pnthang04.vad.SileroVad
+import java.io.File
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -90,9 +91,10 @@ class NotesInstrumentedTest {
 
         val monitor = instrumentation.addMonitor(NoteActivity::class.java.name, null, false)
         onMain { note.recreate() }
-        val recreated = checkNotNull(monitor.waitForActivityWithTimeout(TIMEOUT)) { "Not recreated" }
+        // Some versions resume the old instance once more before they replace it.
+        waitFor("the new screen") { monitor.lastActivity.let { it != null && it !== note } }
+        val recreated = monitor.lastActivity
         instrumentation.waitForIdleSync()
-        assertNotEquals(note, recreated)
         assertEquals(id, onMain { app.dictation.noteId })
         assertNull(onMain { app.dictation.error })
         assertTrue(onMain { recreated.findViewById<EditText>(R.id.text).text.startsWith("Đã gõ") })
@@ -106,6 +108,32 @@ class NotesInstrumentedTest {
         val id = onMain { app.book.create().id }
         close(launch(NoteActivity::class.java, id))
         waitFor("the empty note to go") { onMain { app.book[id] == null } }
+    }
+
+    /** CI keeps the pictures so that the layout can be reviewed. */
+    @Test
+    fun screensShowTheirContent() {
+        onMain {
+            for (text in listOf("Mua sữa và bánh mì", "Ý tưởng cho buổi thuyết trình\nMở đầu bằng một câu chuyện",
+                "Họp nhóm lúc chín giờ sáng thứ hai\nNhớ mang theo bản kế hoạch\nHỏi lại chị Lan về ngân sách")) {
+                app.book.edit(app.book.create().id, text)
+            }
+        }
+        val list = launch(NotesActivity::class.java)
+        picture("list")
+        assertEquals(3, onMain { list.findViewById<ListView>(R.id.list).childCount })
+        val note = launch(NoteActivity::class.java, onMain { app.book.all().first().id })
+        picture("note")
+        assertTrue(onMain { note.findViewById<Button>(R.id.record).let { it.isShown && it.isEnabled } })
+        close(note)
+        close(list)
+    }
+
+    private fun picture(name: String) {
+        SystemClock.sleep(700) // Lets the transition finish.
+        val image = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
+        val folder = File(app.filesDir, "screens").apply { mkdirs() }
+        File(folder, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     private fun <T : Activity> launch(type: Class<T>, id: Long? = null): T {
