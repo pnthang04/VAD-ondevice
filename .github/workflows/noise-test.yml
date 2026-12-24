@@ -1,12 +1,9 @@
 name: Noise test
 
-# The locked evaluation of docs/protocol.md. It judges one finished candidate, so it only runs when
-# this file changes or when it is started by hand.
+# The locked evaluation of docs/protocol.md. The test split was used once, on run 51530856766.
+# Run it again only to reproduce that result; a new candidate needs a new test split.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - .github/workflows/noise-test.yml
 
 permissions:
   contents: read
