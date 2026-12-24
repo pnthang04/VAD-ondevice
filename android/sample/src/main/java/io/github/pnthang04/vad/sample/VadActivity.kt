@@ -2,6 +2,7 @@ package io.github.pnthang04.vad.sample
 
 import android.app.Activity
 import android.app.AlertDialog
+import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -60,6 +61,8 @@ abstract class VadActivity : Activity() {
                     .setNegativeButton(R.string.cancel, null)
                     .show()
             }
+        }, if (replay) null else {
+            { startActivity(Intent(this, DeviceCheckActivity::class.java)) }
         })
         setContentView(screen.root)
         screen.root.requestApplyInsets()

@@ -1,44 +1,28 @@
 package io.github.pnthang04.vad.sample
 
 import android.app.Activity
-import android.content.res.ColorStateList
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
-import android.os.Build
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.WindowInsets
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import java.util.Locale
 
 internal class VadScreen(
-    private val activity: Activity,
+    activity: Activity,
     private val replay: Boolean,
     initialSensitivity: Sensitivity,
     onToggle: () -> Unit,
     onSensitivity: () -> Unit,
-) {
-    private val ink = activity.getColor(R.color.ink)
-    private val muted = activity.getColor(R.color.muted)
-    private val surface = activity.getColor(R.color.surface)
-    private val page = activity.getColor(R.color.page)
-    private val accent = activity.getColor(R.color.accent)
+    onDeviceCheck: (() -> Unit)? = null,
+) : ViewKit(activity) {
     private val startColor = activity.getColor(R.color.threshold_start)
     private val endColor = activity.getColor(R.color.threshold_end)
-    private val tint = activity.getColor(R.color.tint)
-    private val line = activity.getColor(R.color.line)
-    private val onAccent = activity.getColor(R.color.on_accent)
     private val locale = Locale.forLanguageTag("vi-VN")
 
     val root = column().apply { setBackgroundColor(page) }
@@ -72,10 +56,21 @@ internal class VadScreen(
     private var statusFailed = false
 
     init {
-        applyInsets()
+        applyInsets(root)
         val header = column().apply {
             setPadding(dp(16), dp(4), dp(16), dp(4))
-            addView(label(20f, ink, bold = true).apply { setText(R.string.app_name) })
+            addView(LinearLayout(activity).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                addView(label(20f, ink, bold = true).apply { setText(R.string.app_name) },
+                    LinearLayout.LayoutParams(0, -2, 1f))
+                onDeviceCheck?.let { open ->
+                    addView(label(13f, accent, bold = true).apply {
+                        setText(R.string.device_check)
+                        setPadding(dp(10), dp(4), 0, dp(4))
+                        setOnClickListener { open() }
+                    })
+                }
+            })
             if (replay) {
                 addBlock(label(12f, activity.getColor(R.color.replay_ink), bold = true).apply {
                     setText(R.string.replay_notice)
@@ -286,89 +281,9 @@ internal class VadScreen(
         sensitivityButton.alpha = if (active) 0.64f else 1f
     }
 
-    @Suppress("DEPRECATION")
-    private fun applyInsets() {
-        val light = activity.resources.configuration.uiMode and
-            android.content.res.Configuration.UI_MODE_NIGHT_MASK != android.content.res.Configuration.UI_MODE_NIGHT_YES
-        val window = activity.window
-        if (Build.VERSION.SDK_INT >= 30) {
-            window.setDecorFitsSystemWindows(false)
-        } else {
-            var flags = View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            if (Build.VERSION.SDK_INT >= 26) flags = flags or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            if (light) {
-                flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                if (Build.VERSION.SDK_INT >= 26) flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            }
-            window.decorView.systemUiVisibility = flags
-        }
-        window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = if (Build.VERSION.SDK_INT >= 26) Color.TRANSPARENT else Color.BLACK
-        root.setOnApplyWindowInsetsListener { view, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val mask = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                    android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                window.insetsController?.setSystemBarsAppearance(if (light) mask else 0, mask)
-                val safe = insets.getInsetsIgnoringVisibility(
-                    WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout(),
-                )
-                view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
-            } else if (Build.VERSION.SDK_INT >= 28) {
-                val cutout = insets.displayCutout
-                view.setPadding(
-                    maxOf(insets.systemWindowInsetLeft, cutout?.safeInsetLeft ?: 0),
-                    maxOf(insets.systemWindowInsetTop, cutout?.safeInsetTop ?: 0),
-                    maxOf(insets.systemWindowInsetRight, cutout?.safeInsetRight ?: 0),
-                    maxOf(insets.systemWindowInsetBottom, cutout?.safeInsetBottom ?: 0),
-                )
-            } else {
-                view.setPadding(
-                    insets.systemWindowInsetLeft,
-                    insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight,
-                    insets.systemWindowInsetBottom,
-                )
-            }
-            insets
-        }
-    }
-
     private fun seconds(samples: Long) =
         activity.getString(R.string.seconds, format("%.2f", samples.toDouble() / SAMPLE_RATE))
     private fun format(pattern: String, value: Number) = String.format(locale, pattern, value)
-    private fun dp(value: Int) = (activity.resources.displayMetrics.density * value + 0.5f).toInt()
-    private fun column() = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-    private fun card() = column().apply {
-        setPadding(dp(12), dp(8), dp(12), dp(8))
-        background = shape(surface, 16).apply { setStroke(dp(1), line) }
-    }
-    private fun shape(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
-    }
-    private fun label(size: Float, color: Int, bold: Boolean = false) = TextView(activity).apply {
-        textSize = size
-        setTextColor(color)
-        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-    }
-    private fun button(fill: Int, color: Int, click: () -> Unit) = Button(activity).apply {
-        isAllCaps = false
-        textSize = if (fill == accent) 16f else 13f
-        minWidth = 0
-        minimumWidth = 0
-        minHeight = dp(48)
-        minimumHeight = dp(48)
-        setPadding(dp(10), dp(6), dp(10), dp(6))
-        setTextColor(color)
-        backgroundTintList = null
-        background = RippleDrawable(ColorStateList.valueOf(color and 0x00ffffff or 0x22000000),
-            shape(fill, 15), null)
-        setOnClickListener { click() }
-    }
-    private fun LinearLayout.addBlock(view: View, gap: Int = 0, height: Int = -2) {
-        addView(view, LinearLayout.LayoutParams(-1, height).apply { topMargin = dp(gap) })
-    }
-
     // The dashboard and history get independent viewports. A wide, short window
     // places them side by side; a very short dashboard can scroll independently.
     private inner class DashboardBody(

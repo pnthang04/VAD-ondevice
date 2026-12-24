@@ -100,7 +100,7 @@ def check_coverage():
             "VadConfig.kt": 90,
             "io/github/pnthang04/vad/CaptureHealth": 80,
         },
-        "sample": {"SessionStats.kt": 80},
+        "sample": {"SessionStats.kt": 80, "DeviceCheck.kt": 90},
     }
     summary("### JVM line coverage")
     summary("| Module / file | Coverage | Minimum |\n|---|---:|---:|")

@@ -4,6 +4,10 @@ Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung g
 
 ## [Chưa phát hành]
 
+### Thêm mới
+
+- App mẫu có màn hình **Kiểm tra máy**: đo độ trễ, CPU, RAM và độ khớp với bản tham chiếu trong khoảng 35 giây, không dùng mic, rồi cho chia sẻ báo cáo.
+
 ### Đánh giá
 
 - Đo tác dụng với nhận dạng tiếng Việt trên bản chép của người. `SENSITIVE` là cấu hình nên dùng trước bộ nhận dạng: từ bị bịa khi có tiếng ồn giảm từ 4,46 xuống 0,15 mỗi phút, WER thấp hơn `DEFAULT` khi có nhạc.
