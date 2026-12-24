@@ -2,21 +2,9 @@
 
 Thư viện VAD chạy tại chỗ trên thiết bị, yêu cầu Android API 24 trở lên. API công khai nằm trong package `io.github.pnthang04.vad`. Đầu vào lõi là audio mono 16 kHz. Realtime tự thu PCM16 mono, ưu tiên 16 kHz rồi thử 48 kHz và 44,1 kHz, có FIR resample nội bộ. SDK ưu tiên nguồn `VOICE_RECOGNITION` ở cả ba tần số, sau đó thử lại với nguồn `MIC`. Cấu hình Android hiện tại dùng compileSdk 35, Kotlin 2.1.21 và JVM 17.
 
-## Lấy artifact
+## Cài SDK
 
-Mở GitHub Actions, chọn workflow **Android and reference tests** và chọn lượt chạy thành công ứng với commit cần tích hợp. CI được cấu hình để tạo các artifact dưới đây sau khi kiểm thử (cần xác nhận bằng một lượt CI thành công).
-
-- `vad-maven` chứa `io/github/pnthang04/vad/vad/1.1.0-alpha.1/` với ba file `vad-1.1.0-alpha.1.aar`, `vad-1.1.0-alpha.1.pom` và `vad-1.1.0-alpha.1.module`.
-- `vad-sample-debug` chứa `sample-debug.apk`, bản debug universal tương thích workflow demo.
-- `vad-sample-release-by-abi` chứa APK đã minify/shrink và tách `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`. Chọn đúng ABI điện thoại (đa số máy mới dùng arm64-v8a). CI dùng debug key chỉ để cài và kiểm thử bản release.
-- `android-quality-api-24/29/35` và `android-device-test-reports-api-24/29/35` lưu Lint (XML/text), unit coverage và kết quả instrumentation theo API. Khi bước CI lỗi, annotation hiển thị dòng lỗi và ngữ cảnh của công cụ. Lint có thêm ID và vị trí nguồn, test có tên bài và stack trace từ XML. Artifact lưu log đầy đủ, gồm các lần retry tải Maven Central và báo cáo manifest merger.
-- `android-release-evidence-api-24/29/35` lưu `apk-sizes.csv`, R8 mapping và kết quả smoke test release. Job Summary ghi byte, MiB, tỷ lệ giảm so bản debug universal cùng commit, kích thước AAR và byte native trước/sau nén trong ZIP. CSV thêm hai cột byte native. CI yêu cầu đủ bốn ABI, native release được nén, từng APK ABI nhỏ hơn debug universal và ARM64 sample tối đa 20 MiB. Dung lượng APK tải trực tiếp và dung lượng cài đặt là hai phép đo riêng.
-
-Sau khi CI tạo và stage repository `vad-maven` vào `android/vad/build/maven-artifact`, app mẫu dùng đúng tọa độ Maven của AAR để build release tách ABI bằng `gradle --no-daemon -PciReleaseTest=true -PsplitApk=true :sample:lintRelease :sample:assembleRelease :release-smoke:assembleDebug` trong thư mục `android`. Để đóng gói cho phân phối, dùng cấu hình ký release của host và `-PsplitApk=true`. App mẫu bật `useLegacyPackaging` cho JNI của variant release và APK sinh từ bundle để giảm kích thước APK tải trực tiếp. Native được giải nén trong lúc cài, cần đo dung lượng cài đặt và thời gian mở app. Với host, cân nhắc hình thức phân phối (APK trực tiếp hoặc Play App Bundle) khi chọn cách đóng gói native. Cờ `ciReleaseTest` dành riêng cho kiểm thử CI. Module `release-smoke` tạo APK instrumentation riêng, cùng chứng thư debug với APK sample release của CI. Script `android/ci/run-release-smoke.sh` cài đúng APK x86_64 đã minify và APK instrumentation, kiểm target không debuggable rồi chạy ba phiên mic qua UI.
-
-### Tích hợp Maven từ artifact CI
-
-Giải nén `vad-maven` vào thư mục `vad-maven/` cạnh file `settings.gradle.kts` của dự án host, giữ nguyên cấu trúc `io/github/pnthang04/vad/...`. Thêm repository cục bộ vào khối `dependencyResolutionManagement` hiện có của host:
+Kho Maven công khai nằm trên GitHub Pages, không cần tài khoản hay token. Mỗi phiên bản lấy từ [GitHub Releases](https://github.com/pnthang04/VAD-ondevice/releases) và được đối chiếu SHA-256 khi dựng kho.
 
 ```kotlin
 // settings.gradle.kts
@@ -25,7 +13,7 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         maven {
-            url = uri(rootDir.resolve("vad-maven"))
+            url = uri("https://pnthang04.github.io/VAD-ondevice/maven")
             content { includeGroup("io.github.pnthang04.vad") }
         }
     }
@@ -35,20 +23,57 @@ dependencyResolutionManagement {
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.github.pnthang04.vad:vad:1.1.0-alpha.1")
+    implementation("io.github.pnthang04.vad:vad:1.2.0-alpha.1")
 }
 ```
 
-Metadata Maven khai báo ONNX Runtime Android để Gradle tự resolve dependency. Tọa độ trên là tọa độ tạm cho ứng viên alpha. Artifact được cung cấp dưới dạng repository file để tích hợp cục bộ; chưa có Maven registry công khai.
+Metadata Maven khai báo ONNX Runtime Android để Gradle tự tải. Muốn dùng bản chưa phát hành, tải artifact `vad-maven` của một lượt **Android and reference tests** thành công, giải nén cạnh `settings.gradle.kts` rồi đổi `url` thành `uri(rootDir.resolve("vad-maven"))`.
+
+## Nhận nguyên câu nói
+
+`VadUtteranceListener` trả audio của từng lượt nói, phù hợp để đưa vào nhận dạng giọng nói:
+
+```kotlin
+val vad = RealtimeVad(context, object : VadUtteranceListener {
+    override val utteranceConfig = UtteranceConfig(
+        preRollMs = 256,        // giữ lại trước tiếng nói đầu tiên, tránh cụt âm đầu
+        postRollMs = 192,       // giữ lại sau tiếng nói cuối
+        endSilenceMs = 1280,    // im lặng bao lâu thì coi là nói xong
+        maxDurationMs = 30_000, // trần độ dài một câu
+    )
+    override fun onUtterance(utterance: Utterance) {
+        // utterance.samples: FloatArray mono 16 kHz trong [-1, 1], thuộc về bạn.
+    }
+    override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long) = Unit
+    override fun onError(error: Throwable) = Unit
+    override fun onStopped() = Unit
+}, VadConfig.DEFAULT)
+```
+
+- `onUtterance` chạy trên luồng inference. Trả về nhanh và chuyển việc nhận dạng sang luồng khác, nếu không hàng đợi mic sẽ tràn.
+- `utterance.end` cho biết lý do kết thúc: `SILENCE`, `MAX_LENGTH` (phần nói tiếp theo nằm ở câu kế, không mất mẫu) hoặc `STREAM_END` khi gọi `stop()`. Nếu mic bị gián đoạn, câu đang dở bị bỏ.
+- `endSilenceMs` ngắn thì phản hồi nhanh nhưng dễ ngắt lời. Trên 255 mẫu tiếng Việt với khoảng nghỉ mô phỏng, 800 ms cắt ngang 52% số lượt còn nói dở, 1.280 ms cắt ngang 22%. [Chi tiết](evaluation.md)
+- Có sẵn audio thì dùng `UtteranceSegmenter` trực tiếp: gọi `feed(frame, probability)` cho từng frame và `finish()` khi hết luồng.
+- Một listener có thể triển khai cả `VadFrameListener` và `VadUtteranceListener`.
+
+## Chọn cấu hình
+
+| Cấu hình | Ngưỡng | Giữ im lặng | Khi nào dùng |
+|---|---|---:|---|
+| `VadConfig.DEFAULT` | 0,50 / 0,35 | 320 ms | Cân bằng, bỏ sót ít |
+| `VadConfig.PRECISE` | 0,80 / 0,65 | 128 ms | Báo nhầm gây phiền, ví dụ bật máy theo giọng nói |
+| `VadConfig.SENSITIVE` | 0,25 / 0,15 | 480 ms | Không được bỏ sót tiếng nói nhỏ |
+
+`UtteranceConfig.endSilenceMs` thay cho thời gian giữ im lặng khi gom câu. Số đo của từng cấu hình nằm ở [benchmarks.md](benchmarks.md).
 
 ### Tích hợp trực tiếp AAR
 
-Nếu host dùng file dependency, chép AAR từ artifact `vad-maven` vào `app/libs/`. Host cần tự khai báo ONNX Runtime cùng phiên bản và có `mavenCentral()` để resolve runtime. Ví dụ cho host Kotlin:
+Nếu host dùng file dependency, tải AAR từ GitHub Releases vào `app/libs/`. Host cần tự khai báo ONNX Runtime cùng phiên bản và có `mavenCentral()` để resolve runtime. Ví dụ cho host Kotlin:
 
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation(files("libs/vad-1.1.0-alpha.1.aar"))
+    implementation(files("libs/vad-1.2.0-alpha.1.aar"))
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 }
 ```

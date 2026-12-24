@@ -2,6 +2,33 @@
 
 Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung ghi chú phát hành do workflow Release trích xuất.
 
+## [1.2.0-alpha.1]
+
+Bản alpha giúp ứng dụng nhận nguyên câu nói, giảm báo nhầm và cài SDK bằng một dòng Gradle.
+
+### Thêm mới
+
+- `VadUtteranceListener` và `UtteranceSegmenter` trả audio của từng lượt nói, có đệm trước và sau, biết khi nào người dùng nói xong. Thời gian im lặng, phần đệm và độ dài tối đa đều chỉnh được.
+- `VadConfig` với ba cấu hình `DEFAULT`, `PRECISE`, `SENSITIVE`. Trên 20 video tiếng Việt của ViYT-Diar, `PRECISE` giảm báo nhầm từ 63,0% xuống 38,6%, bỏ sót tăng từ 1,6% lên 6,1%.
+- Kho Maven công khai tại `https://pnthang04.github.io/VAD-ondevice/maven`.
+- [So sánh với TEN VAD và WebRTC](https://github.com/pnthang04/VAD-ondevice/blob/v1.2.0-alpha.1/docs/benchmarks.md) trên dữ liệu công khai, chạy lại được trên CI.
+- VAD Studio chỉnh được thời gian chờ im lặng và phần đệm, thêm cấu hình ít báo nhầm. App mẫu có thêm chế độ này.
+
+### Thay đổi
+
+- APK phát hành là bản đã tối ưu, tách riêng cho `arm64-v8a` và `armeabi-v7a`, thay cho bản debug 146 MB.
+- Mặc định của `VadEventDetector` và `RealtimeVad` giữ nguyên, mã đang dùng 1.1.0-alpha.1 không cần sửa.
+
+### Tải và cài
+
+- Đa số điện thoại hiện nay dùng `vad-sample-1.2.0-alpha.1-arm64-v8a.apk`. Máy 32-bit dùng bản `armeabi-v7a`. APK ký bằng khóa thử nghiệm của CI, nên cần gỡ bản cũ trước khi cài.
+- Cách thêm SDK nằm trong [hướng dẫn tích hợp](https://github.com/pnthang04/VAD-ondevice/blob/v1.2.0-alpha.1/docs/integration.md). Kiểm các tệp tải về bằng `sha256sum -c SHA256SUMS`.
+
+### Giới hạn đã biết
+
+- Chưa kiểm thử trên điện thoại thật, chưa có số đo độ trễ, CPU và pin của máy thật.
+- Chưa có APK ký bằng khóa production. Bản iOS chưa được kiểm chứng.
+
 ## [1.1.0-alpha.1]
 
 Bản alpha Android và Studio Web dành cho thử nghiệm tích hợp VAD on-device, ưu tiên tiếng Việt.

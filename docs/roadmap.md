@@ -1,5 +1,14 @@
 # Roadmap sản phẩm VAD on-device
 
+## Hiện trạng (24/12/2026)
+
+| Đợt | Đã có | Còn thiếu |
+|---|---|---|
+| 1. Nền sản phẩm | SDK, app mẫu, web, CI/CD, v1.1.0-alpha.1 đã phát hành | Thử trên máy thật |
+| 2. Hết lượt nói | Kết thúc câu theo thời gian im lặng, chỉnh được. Đã đo Smart Turn trên tiếng Việt và không tích hợp vì kém hơn cách này | Bản thu điện thoại có nhãn |
+| 3. Giảm báo nhầm | Cấu hình `PRECISE`, báo nhầm trên ViYT-Diar từ 63,0% xuống 38,6% | Mục tiêu ≤ 15% trên tập điện thoại |
+| 4. Phân phối | Kho Maven công khai, so sánh với TEN VAD và WebRTC | npm, trang model, bài kỹ thuật |
+
 ## Kế hoạch bốn đợt
 
 Các điều kiện dưới đây là tiêu chí nghiệm thu dự kiến. Đợt 1 phát hành bản thử nghiệm để lấy phản hồi tích hợp. Chất lượng phát hiện lượt nói và mức báo nhầm được nghiệm thu ở đợt 2–3 trước khi mở rộng phân phối ở đợt 4.

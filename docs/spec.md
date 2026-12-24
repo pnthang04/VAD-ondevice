@@ -17,6 +17,7 @@
 - v0.9 — Android tắt telemetry ONNX Runtime 1.32.0 trước khởi tạo model, loại provider telemetry và quyền mạng do ORT thêm khi merge manifest. App mẫu release nén thư viện native khi đóng gói APK, giữ cổng 20 MiB và kiểm tương thích ELF 16 KiB.
 - v0.10 — Android giới hạn chỉ thị loại provider theo package ORT trong AAR, kiểm quyền/provider ở cả APK debug và từng ABI release. Hợp đồng audio, ngưỡng và API VAD giữ nguyên.
 
+- v0.12 — Bổ sung cấu hình `PRECISE` để giảm báo nhầm và quy tắc gom câu để ứng dụng nhận audio hoàn chỉnh của từng lượt nói. Mặc định của hysteresis giữ nguyên.
 - v0.11 — Android loại provider ORT theo tên lớp trong AAR để AGP dọn cả nút chỉ thị khỏi APK.
 
 ## Audio đầu vào
@@ -54,7 +55,20 @@
 
 Quy tắc: chuyển sang SPEECH khi p ≥ threshold bắt đầu liên tục đủ min speech; chuyển sang SILENCE khi p < threshold kết thúc liên tục đủ min silence.
 
+Cấu hình có tên: `DEFAULT` (bảng trên), `PRECISE` (0,80 / 0,65, 3 frame, 4 frame), `SENSITIVE` (0,25 / 0,15, 3 frame, 15 frame). Cơ sở chọn `PRECISE` nằm ở [benchmarks.md](benchmarks.md).
+
 Xác suất và hai threshold được biểu diễn ở độ chính xác IEEE 754 float32 trước khi so sánh trên mọi nền tảng.
+
+## Gom câu
+
+Mọi thời lượng làm tròn lên theo frame 32 ms. Mặc định: đệm trước 256 ms, đệm sau 192 ms, im lặng kết thúc 1.280 ms, dài tối đa 30.000 ms.
+
+- Dùng ngưỡng và số frame bắt đầu của cấu hình VAD. Thời gian im lặng kết thúc thay cho min silence của cấu hình.
+- Câu bắt đầu từ frame đầu của chuỗi đủ điều kiện, lùi thêm phần đệm trước nhưng không lấy lại audio đã thuộc câu trước.
+- Khi im lặng được xác nhận, câu kết thúc sau frame cuối có p ≥ threshold kết thúc cộng phần đệm sau.
+- Khi đạt độ dài tối đa, trả câu ngay và tiếp tục lượt nói ở frame kế. Phần còn lại không có tiếng nói thì bỏ.
+- Khi stream kết thúc bình thường, trả câu đang mở. Khi stream lỗi, bỏ câu đang mở.
+- Các câu không chồng nhau. Bản tham chiếu là `reference/utterances.py`, vector kiểm là `testvectors/utterances/segmenter.json`.
 
 ## API lõi (ngữ nghĩa, không phải chữ ký cụ thể)
 - `init(modelPath, config)` — nạp model, tạo state.
@@ -85,6 +99,7 @@ Chữ ký cụ thể cho từng ngôn ngữ do task Android/iOS quyết định,
 
 - Web Worker dùng model 16 kHz đã kiểm SHA-256, giữ state và context riêng theo phiên. AudioWorklet lấy mẫu mic và trộn kênh về mono. Đầu vào FIR dùng PCM16 chuẩn hóa như Android.
 - Khi ngừng thu bình thường, hoàn thành chu kỳ FIR và đệm frame cuối. Khi mất mic, chuyển tab xuống nền hoặc tràn hàng đợi, giải phóng mic, bỏ dữ liệu đang chờ và đặt lại trạng thái trước phiên sau.
+- Có thể chỉnh thời gian giữ im lặng 32–1.920 ms và phần đệm hai đầu 0–480 ms. Các đoạn chồng nhau sau khi đệm được gộp lại.
 - Khi đổi ngưỡng, tính lại đoạn từ xác suất đã lưu. Mốc đoạn lùi về đầu chuỗi frame đủ điều kiện. Mốc sự kiện là frame xác nhận. Khi EOF, đoạn đang mở kết thúc tại mẫu hợp lệ cuối cùng.
 
 - Tệp WAV RIFF PCM 16-bit mono hoặc stereo, 16–192 kHz, tối đa 60 MiB và 15 phút. Kiểm trước khi đọc khối PCM. Phát bản gốc và xuất WAV cắt giữ nguyên số kênh và tần số lấy mẫu.
