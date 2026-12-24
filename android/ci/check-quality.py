@@ -96,6 +96,8 @@ def check_coverage():
             "SileroVad.kt": 65,
             "VadEventDetector.kt": 80,
             "PcmFrameAssembler.kt": 80,
+            "UtteranceSegmenter.kt": 90,
+            "VadConfig.kt": 90,
             "io/github/pnthang04/vad/CaptureHealth": 80,
         },
         "sample": {"SessionStats.kt": 80},
@@ -128,6 +130,7 @@ def check_coverage():
                 ("io.github.pnthang04.vad.CoreSdkTest", "modelWithUnexpectedOutputNameIsRejectedAtLoad"),
                 ("io.github.pnthang04.vad.CoreSdkTest", "modelCloseSerializesWithInferenceAndReset"),
                 ("io.github.pnthang04.vad.CoreSdkTest", "modelResetCloseAndInvalidFrame"),
+                ("io.github.pnthang04.vad.UtteranceSegmenterTest", "matchesReferenceSpansAndAudio"),
                 ("io.github.pnthang04.vad.VectorTest", "optimizedModelMatchesReferenceAndResets"),
                 ("io.github.pnthang04.vad.VectorTest", "originalModelMatchesReferenceAndResets"),
             }

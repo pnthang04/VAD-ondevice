@@ -66,6 +66,21 @@ public interface VadFrameListener : VadListener {
 }
 
 /**
+ * Optional listener for hosts that need the audio of each spoken turn, for example to transcribe it.
+ * Can be combined with [VadFrameListener].
+ */
+public interface VadUtteranceListener : VadListener {
+    /** Read once when a stream starts. */
+    public val utteranceConfig: UtteranceConfig get() = UtteranceConfig()
+
+    /**
+     * On the inference thread, after [onFrame] for the frame that completed the utterance.
+     * A normal stop completes an open utterance. An interrupted stream discards it.
+     */
+    public fun onUtterance(utterance: Utterance): Unit
+}
+
+/**
  * Foreground microphone VAD. The host grants RECORD_AUDIO and manages its own lifecycle
  * and playback audio focus. Each successful [start] creates an independent stream.
  * Lifecycle methods are thread-safe and can be called from callbacks.
@@ -102,6 +117,15 @@ public class RealtimeVad private constructor(
         minSilenceFrames: Int = 10,
     ) : this(context, listener, modelAsset, startThreshold, endThreshold, minSpeechFrames,
         minSilenceFrames, PlatformCaptureStatus)
+
+    /** Creates an idle detector from a [VadConfig], such as [VadConfig.PRECISE]. */
+    public constructor(
+        context: Context,
+        listener: VadListener,
+        config: VadConfig,
+        modelAsset: String = "silero_vad.onnx",
+    ) : this(context, listener, modelAsset, config.startThreshold, config.endThreshold, config.minSpeechFrames,
+        config.minSilenceFrames, PlatformCaptureStatus)
 
     internal constructor(context: Context, listener: VadListener, captureStatus: CaptureStatus) :
         this(context, listener, "silero_vad.onnx", 0.5f, 0.35f, 3, 10, captureStatus)
@@ -302,6 +326,12 @@ public class RealtimeVad private constructor(
             inference = Thread({
                 try {
                     val detector = VadEventDetector(startThreshold, endThreshold, minSpeechFrames, minSilenceFrames)
+                    val utterances = (listener as? VadUtteranceListener)?.let {
+                        UtteranceSegmenter(
+                            VadConfig(startThreshold, endThreshold, minSpeechFrames, minSilenceFrames),
+                            hostCallback { it.utteranceConfig },
+                        )
+                    }
                     val assembler = PcmFrameAssembler(sampleRate) { frame, validSamples ->
                         if (run.failure.get() == null) {
                             val start = System.nanoTime()
@@ -312,15 +342,15 @@ public class RealtimeVad private constructor(
                             }
                             val event = detector.feed(probability)
                             val elapsed = System.nanoTime() - start
+                            val utterance = utterances?.feed(frame, probability, validSamples)
                             run.publishFrame {
-                                try {
+                                hostCallback {
                                     if (listener is VadFrameListener) {
                                         listener.onFrame(probability, event, elapsed, validSamples)
                                     } else {
                                         listener.onFrame(probability, event, elapsed)
                                     }
-                                } catch (error: Throwable) {
-                                    throw RealtimeVadException(RealtimeVadErrorCode.CALLBACK_FAILED, "Frame listener failed", error)
+                                    publish(utterance)
                                 }
                             }
                         }
@@ -330,6 +360,10 @@ public class RealtimeVad private constructor(
                         if (run.failure.get() == null) assembler.accept(chunk, chunk.size)
                     }
                     if (run.failure.get() == null) assembler.finish()
+                    if (run.failure.get() == null) {
+                        val utterance = utterances?.finish()
+                        run.publishFrame { hostCallback { publish(utterance) } }
+                    }
                 } catch (error: Throwable) {
                     run.fail(classify(error))
                 }
@@ -416,6 +450,16 @@ public class RealtimeVad private constructor(
                 if (interrupted) Thread.currentThread().interrupt()
             }
         }
+    }
+
+    private fun publish(utterance: Utterance?) {
+        if (utterance != null) (listener as VadUtteranceListener).onUtterance(utterance)
+    }
+
+    private inline fun <T> hostCallback(call: () -> T): T = try {
+        call()
+    } catch (error: Throwable) {
+        throw RealtimeVadException(RealtimeVadErrorCode.CALLBACK_FAILED, "Listener callback failed", error)
     }
 
     private fun openRecorder(run: CaptureRun): AudioRecord? {

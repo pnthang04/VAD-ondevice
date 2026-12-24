@@ -327,6 +327,44 @@ class RealtimeVadInstrumentedTest {
         }
     }
 
+    @Test fun utteranceListenerReceivesOpenTurnBeforeStopped() {
+        val context = contextWithPermission()
+        val received = mutableListOf<Utterance>()
+        val total = AtomicInteger()
+        val enough = CountDownLatch(10)
+        val stopped = CountDownLatch(1)
+        val error = AtomicReference<Throwable?>()
+        val listener = object : VadFrameListener, VadUtteranceListener {
+            override val utteranceConfig = UtteranceConfig(preRollMs = 0)
+            override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long) = Unit
+            override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long, validSamples: Int) {
+                total.addAndGet(validSamples)
+                enough.countDown()
+            }
+            override fun onUtterance(utterance: Utterance) {
+                check(stopped.count == 1L)
+                received.add(utterance)
+            }
+            override fun onError(errorValue: Throwable) { error.set(errorValue) }
+            override fun onStopped() { stopped.countDown() }
+        }
+        // A zero threshold treats every frame as speech, independent of the emulator microphone.
+        RealtimeVad(context, listener, VadConfig(0f, 0f, 1, 1)).use { vad ->
+            vad.start()
+            try {
+                assertTrue("No microphone frames", enough.await(30, TimeUnit.SECONDS))
+            } finally {
+                vad.stop()
+                assertTrue("Microphone cleanup timed out", stopped.await(30, TimeUnit.SECONDS))
+            }
+        }
+        assertNull(error.get()?.toString(), error.get())
+        val utterance = received.single()
+        assertEquals(UtteranceEnd.STREAM_END, utterance.end)
+        assertEquals(0L, utterance.startSample)
+        assertEquals(total.get(), utterance.samples.size)
+    }
+
     @Test fun silencedOrUnverifiedStartupNeverPublishesFrames() {
         val context = contextWithPermission()
         for (policySilenced in listOf(true, null)) {

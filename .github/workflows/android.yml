@@ -240,6 +240,7 @@ jobs:
               'missingModelAndThrowingFrameListenerAreTyped',
               'slowListenerOverflowsBoundedQueueAndTerminates',
               'silencedOrUnverifiedStartupNeverPublishesFrames',
+              'utteranceListenerReceivesOpenTurnBeforeStopped',
               'capturePolicyInterruptionPreventsFurtherFramesAndAllowsFreshStream',
               'restartFromOnStoppedSerializesCallbacks',
           } <= lifecycle, f'Missing microphone lifecycle test results: {lifecycle}'

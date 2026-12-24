@@ -23,6 +23,10 @@ public class VadEventDetector(
         require(startThreshold in 0f..1f && endThreshold in 0f..startThreshold) { "Invalid hysteresis thresholds" }
         require(minSpeechFrames > 0 && minSilenceFrames > 0) { "Frame counts must be positive" }
     }
+    /** Uses the thresholds and frame counts of [config]. */
+    public constructor(config: VadConfig) :
+        this(config.startThreshold, config.endThreshold, config.minSpeechFrames, config.minSilenceFrames)
+
     private var speech = false
     private var count = 0
 
