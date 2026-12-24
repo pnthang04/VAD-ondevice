@@ -10,6 +10,7 @@ val splitApk = providers.gradleProperty("splitApk").map(String::toBoolean).orEls
 android {
     namespace = "io.github.pnthang04.vad.sample"
     compileSdk = 35
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/deviceCheckAssets"))
     defaultConfig {
         applicationId = "io.github.pnthang04.vad.sample"
         minSdk = 24
@@ -70,6 +71,16 @@ dependencies {
     androidTestImplementation("androidx.test:rules:1.6.1")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
 }
+
+// The device check compares this phone with the probabilities of the Python reference.
+val copyDeviceCheckVector by tasks.registering(Sync::class) {
+    from(rootProject.file("../testvectors")) {
+        include("synthetic_low.wav", "synthetic_low.json")
+        rename("synthetic_low", "vector")
+    }
+    into(layout.buildDirectory.dir("generated/deviceCheckAssets/device_check"))
+}
+tasks.named("preBuild").configure { dependsOn(copyDeviceCheckVector) }
 
 // Preserve the existing entry point while reporting the checks as JUnit tests.
 tasks.register("testVadStats") {

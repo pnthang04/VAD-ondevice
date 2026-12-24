@@ -49,4 +49,12 @@
     <string name="mic_closing">Micrô đang được giải phóng. Hãy thử lại sau giây lát.</string>
     <string name="error_stream">Luồng âm thanh bị gián đoạn. Hãy thử lại.</string>
     <string name="error_replay">Cần tệp replay.wav ở định dạng WAV PCM 16 bit, mono, 16 kHz.</string>
+    <string name="device_check">Kiểm tra máy</string>
+    <string name="device_check_explanation">Đo tốc độ, CPU và RAM của bộ nhận diện trên máy này, đồng thời kiểm tra kết quả có đúng không. Mất khoảng 35 giây và không dùng micrô. Hãy tắt tiết kiệm pin, đóng ứng dụng khác và giữ màn hình này mở.\n\nBáo cáo chỉ có tên máy, chip, phiên bản Android và số đo. Báo cáo chỉ được gửi đi khi bạn chọn chia sẻ.</string>
+    <string name="device_check_ready">Bấm Bắt đầu để đo</string>
+    <string name="device_check_running">Đang đo, vui lòng chờ…</string>
+    <string name="device_check_finished">Đã đo xong</string>
+    <string name="device_check_cancelled">Đã dừng, chưa có kết quả</string>
+    <string name="device_check_failed">Không đo được trên máy này. Hãy thử lại.</string>
+    <string name="share_report">Chia sẻ báo cáo</string>
 </resources>

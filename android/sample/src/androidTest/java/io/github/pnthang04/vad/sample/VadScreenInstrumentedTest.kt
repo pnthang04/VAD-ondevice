@@ -117,6 +117,26 @@ class VadScreenInstrumentedTest {
     }
 
     @Test
+    fun deviceCheckEntryKeepsTheCompactLayout() {
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                var opened = 0
+                val plain = VadScreen(activity, false, Sensitivity.DEFAULT, {}, {})
+                val screen = VadScreen(activity, false, Sensitivity.DEFAULT, {}, {}, { opened++ })
+                layoutCompact(plain.root)
+                layoutCompact(screen.root)
+                assertSummaryVisible(screen.root)
+                assertVisible(screen.root, "Kiểm tra máy")
+                assertControlsShareRow(screen.root)
+                assertEquals(scrollView(plain.root).height, scrollView(screen.root).height)
+                descendants(screen.root).filterIsInstance<TextView>()
+                    .single { it.text.toString() == "Kiểm tra máy" }.performClick()
+                assertEquals(1, opened)
+            }
+        }
+    }
+
+    @Test
     fun compactReplayKeepsSummaryAndFirstSegmentVisibleThroughout() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.onActivity { activity ->
