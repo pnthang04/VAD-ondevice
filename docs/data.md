@@ -47,6 +47,7 @@ data/.venv/Scripts/python.exe -B -m pytest reference -q --basetemp data/pytest-h
 | [MUSAN](https://www.openslr.org/17/), tiếng ồn và nhạc không lời | Trộn nền, đếm báo nhầm, huấn luyện | Theo từng tệp: phạm vi công cộng hoặc Creative Commons, ghi trong `LICENSE` của bộ dữ liệu | `reference/fetch_nonspeech.py` |
 | 80 video còn lại của ViYT-Diar | Test, chỉ chạy một lần | Apache-2.0 theo trang dữ liệu | `reference/vi_test_manifest.json` |
 | FLEURS `vi_vn`, phần train | Huấn luyện | CC BY 4.0 | `reference/finetune.py` |
+| FLEURS `vi_vn`, phần dev và test | Đo tác dụng với nhận dạng, dùng bản chép của người | CC BY 4.0 | `reference/asr_impact.py` |
 | [Zipformer tiếng Việt](https://huggingface.co/zzasdf/viet_iter3_pseudo_label) | Kiểm nhãn, không nằm trong sản phẩm | Apache-2.0 | `reference/audit_labels.py` |
 
 - Mỗi bài nhạc chỉ giữ 60 giây ở giữa. Nhạc có lời bị loại vì hát không rõ là nói hay không nói.

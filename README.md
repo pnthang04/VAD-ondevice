@@ -45,7 +45,7 @@ val vad = RealtimeVad(context, object : VadUtteranceListener {
     override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long) = Unit
     override fun onError(error: Throwable) = Unit
     override fun onStopped() = Unit
-}, VadConfig.DEFAULT)
+}, VadConfig.SENSITIVE)
 
 vad.start() // sau khi có quyền RECORD_AUDIO
 ```
@@ -66,6 +66,17 @@ Trên 19 video tiếng Việt có nhãn người gán, model đạt F1 cao nhấ
 | `PRECISE` | **93,7%** | 6,1% | **29,3%** |
 
 Báo nhầm ở đây gồm cả 320 ms mà `DEFAULT` cố ý giữ sau mỗi câu. `PRECISE` hợp khi cần biết chính xác lúc bắt đầu và kết thúc. Nếu lấy nguyên câu, hai cấu hình gần như nhau: cả hai đều giữ ít nhất 99,9% tiếng nói có nhãn.
+
+**Khi ghép với nhận dạng giọng nói tiếng Việt**, đo trên 74 phút lời nói và 103 phút không có lời nói:
+
+| | Không VAD | `SENSITIVE` |
+|---|---:|---:|
+| Từ bị bịa mỗi phút khi chỉ có tiếng ồn | 4,46 | **0,15** |
+| Audio phải nhận dạng khi chỉ có tiếng ồn | 100% | **2,1%** |
+| Tỷ lệ sai từ, giọng sạch | 8,0% | **6,8%** |
+| Tỷ lệ sai từ, nhạc to bằng giọng | **29,7%** | 31,5% |
+
+Đổi lại, khi nhạc to thì VAD cắt mất một phần lời nói. Nên dùng `SENSITIVE` cho nhận dạng vì nó cắt ít hơn `DEFAULT`.
 
 [Số liệu, cách đo và lệnh chạy lại](docs/benchmarks.md)
 

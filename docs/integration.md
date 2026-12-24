@@ -62,9 +62,11 @@ val vad = RealtimeVad(context, object : VadUtteranceListener {
 |---|---|---:|---|
 | `VadConfig.DEFAULT` | 0,50 / 0,35 | 320 ms | Cân bằng, bỏ sót ít |
 | `VadConfig.PRECISE` | 0,80 / 0,65 | 128 ms | Báo nhầm gây phiền, ví dụ bật máy theo giọng nói |
-| `VadConfig.SENSITIVE` | 0,25 / 0,15 | 480 ms | Không được bỏ sót tiếng nói nhỏ |
+| `VadConfig.SENSITIVE` | 0,25 / 0,15 | 480 ms | **Đứng trước nhận dạng giọng nói**, hoặc khi không được bỏ sót tiếng nói nhỏ |
 
 `UtteranceConfig.endSilenceMs` thay cho thời gian giữ im lặng khi gom câu. Số đo của từng cấu hình nằm ở [benchmarks.md](benchmarks.md).
+
+Với nhận dạng tiếng Việt, `SENSITIVE` có tỷ lệ sai từ thấp hơn `DEFAULT` khi có nhạc, và vẫn chặn gần hết từ bị bịa lúc không ai nói. [Kết quả đo](benchmarks.md#tác-dụng-với-nhận-dạng-tiếng-việt)
 
 ### Tích hợp trực tiếp AAR
 

@@ -93,6 +93,42 @@ Mức thay đổi trên ViYT-Diar, tính theo cặp từng video, đơn vị đi
 
 Báo nhầm giảm rõ, bỏ sót tăng, F1 chưa khác biệt đáng kể. Kết quả của cấu hình mặc định trên ViYT-Diar đã được biết từ lượt đánh giá trước, còn việc chọn `PRECISE` không dùng tập này.
 
+## Tác dụng với nhận dạng tiếng Việt
+
+VAD đứng trước một bộ nhận dạng thì thay đổi được gì? 276 câu FLEURS tiếng Việt có bản chép của người được ghép thành 92 đoạn (74 phút, 8.458 từ) có khoảng nghỉ, trộn tiếng ồn hoặc nhạc, cắt câu như SDK rồi đưa vào một [Zipformer tiếng Việt](https://huggingface.co/zzasdf/viet_iter3_pseudo_label). Lượt chạy: [Recognition impact](https://github.com/pnthang04/VAD-ondevice/actions/runs/51572647828). [Số liệu gốc](benchmarks/asr-impact.json).
+
+**Tỷ lệ sai từ (WER), càng thấp càng tốt:**
+
+| Nền | Không VAD | `DEFAULT` | `SENSITIVE` | `PRECISE` | Bản tinh chỉnh* |
+|---|---:|---:|---:|---:|---:|
+| Giọng sạch | 8,0% | 6,9% | 6,8% | 7,0% | 6,9% |
+| Tiếng ồn, 5 dB | 19,7% | 19,2% | 18,6% | 20,7% | 18,4% |
+| Tiếng ồn, 0 dB | 24,2% | 24,1% | 23,1% | 25,2% | 23,0% |
+| Nhạc, 5 dB | 22,4% | 25,5% | 23,5% | 27,8% | 24,8% |
+| Nhạc, 0 dB | 29,7% | 33,2% | 31,5% | 36,1% | 31,9% |
+
+\* Bản thử nghiệm không phát hành, chạy với ngưỡng của `DEFAULT`.
+
+**Khi không ai nói** (52 phút tiếng ồn, 51 phút nhạc):
+
+| Chỉ số | Không VAD | `DEFAULT` | `SENSITIVE` | `PRECISE` |
+|---|---:|---:|---:|---:|
+| Từ bị bịa mỗi phút, tiếng ồn | 4,46 | 0,04 | 0,15 | 0,06 |
+| Từ bị bịa mỗi phút, nhạc | 1,78 | 0,00 | 0,00 | 0,00 |
+| Audio phải nhận dạng, tiếng ồn | 100,0% | 0,8% | 2,1% | 0,4% |
+| Audio phải nhận dạng, nhạc | 100,0% | 0,5% | 1,1% | 0,1% |
+
+- **Lợi ích:** VAD bỏ gần hết từ bịa, và khi không ai nói thì gần như không phải chạy bộ nhận dạng.
+- **Cái giá:** khi có nhạc, mọi cấu hình VAD đều có tỷ lệ sai từ cao hơn không dùng VAD, vì một phần lời nói bị cắt.
+- **Nên dùng `SENSITIVE` khi ghép với nhận dạng giọng nói.** Khi nhạc to bằng giọng, WER thay đổi −1,7 điểm so với `DEFAULT` (CI 95% từ −2,8 đến −0,8). Đây là câu hỏi duy nhất đặt trước khi chấm, các so sánh khác chỉ mang tính mô tả.
+- Phần lớn lỗi khi nền to là của chính bộ nhận dạng: không dùng VAD thì WER vẫn là 29,7%.
+
+Giới hạn: câu đọc chứ không phải hội thoại, nền trộn bằng máy tính, chỉ một bộ nhận dạng, và "không VAD" là cắt đều mỗi 10 giây nên có thể cắt ngang từ. Câu có chữ số bị loại vì có nhiều cách đọc.
+
+```sh
+python reference/asr_impact.py --split test
+```
+
 ## Tiếng nói bị mất trong câu trả ra
 
 `UtteranceSegmenter` thêm 256 ms trước và 192 ms sau câu, và chỉ kết thúc câu sau 1.280 ms im lặng. Bảng dưới là tỷ lệ tiếng nói có nhãn **không** nằm trong câu nào:

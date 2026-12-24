@@ -33,12 +33,12 @@ MIN_TOKENS = 1.5    # recognized tokens per second; fluent Vietnamese is above t
 
 
 class Recognizer:
-    def __init__(self):
+    def __init__(self, threads=4):
         import onnxruntime as ort
         folder = ROOT / "asr"
         folder.mkdir(parents=True, exist_ok=True)
         options = ort.SessionOptions()
-        options.intra_op_num_threads, options.log_severity_level = 4, 3
+        options.intra_op_num_threads, options.log_severity_level = threads, 3
         sessions = []
         for name, digest in FILES.items():
             path = folder / name
