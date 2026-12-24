@@ -14,12 +14,16 @@ Bản POC cho VAD chạy trên thiết bị, ưu tiên tiếng Việt.
 
 ## Quy trình phát hành
 
-1. Đổi phiên bản ở `android/vad/build.gradle.kts`, `versionName` và tọa độ SDK ở `android/sample/build.gradle.kts`, tăng `versionCode`. Viết ghi chú dưới tiêu đề `## [phiên bản]` trong `CHANGELOG.md`.
+1. Đổi phiên bản ở `android/vad/build.gradle.kts`, `versionName` và tọa độ SDK ở `android/sample/build.gradle.kts`, `versionName` ở `android/notes/build.gradle.kts`, tăng `versionCode` của hai app. Viết ghi chú dưới tiêu đề `## [phiên bản]` trong `CHANGELOG.md`.
 2. Gộp vào `main` khi CI xanh, rồi push tag `v<phiên bản>`.
 3. Workflow **Release** chờ CI Android của đúng commit, lấy chính các tệp đã kiểm thử, tạo checksum và đăng GitHub Release. Sau đó nó gọi workflow **Web** để thêm phiên bản vào kho Maven trên Pages.
 4. Tải tệp về, chạy `sha256sum -c SHA256SUMS`, cài APK và mở thử.
 
-Mỗi bản phát hành gồm AAR, POM, Gradle metadata, APK cho `arm64-v8a` và `armeabi-v7a`, `LICENSE` và `SHA256SUMS`. Push nhánh `thang/dev/cd` để chạy thử mà không phát hành.
+Mỗi bản phát hành gồm AAR, POM, Gradle metadata, APK của app mẫu và app ghi chú cho `arm64-v8a` và `armeabi-v7a`, `LICENSE` và `SHA256SUMS`. Push nhánh `thang/dev/cd` để chạy thử mà không phát hành.
+
+## v1.4.0-alpha.1 — App ghi chú giọng nói
+
+Nội dung nằm trong [CHANGELOG.md](../CHANGELOG.md).
 
 ## v1.3.0-alpha.1 — Tự đo trên máy thật và số liệu với nhận dạng tiếng Việt
 

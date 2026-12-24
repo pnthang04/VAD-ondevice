@@ -2,6 +2,27 @@
 
 Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung ghi chú phát hành do workflow Release trích xuất.
 
+## [1.4.0-alpha.1]
+
+Bản alpha thêm app **Ghi chú giọng nói**, dùng SDK để viết lại lời nói tiếng Việt thành chữ ngay trên máy. API và model của SDK không đổi so với 1.3.0-alpha.1.
+
+### Thêm mới
+
+- App ghi chú: nói là thành chữ, sửa và chia sẻ được. App không có quyền mạng và không lưu âm thanh.
+- SDK cắt từng câu, bộ nhận dạng Zipformer tiếng Việt chạy bằng ONNX Runtime có sẵn trong SDK. Phần trích đặc trưng và giải mã viết bằng Kotlin, được so với bản Python trên CI.
+
+### Giới hạn
+
+- App ghi chú nặng khoảng 92 MB vì chứa sẵn model nhận dạng, và dùng thêm khoảng 260 đến 280 MB RAM khi ghi, đo trên emulator.
+- Chữ ra chưa có dấu câu, chữ số được viết bằng lời.
+- Chưa đo trên điện thoại thật.
+
+### Tải và cài
+
+- App ghi chú: `voice-notes-1.4.0-alpha.1-arm64-v8a.apk`. App mẫu và màn hình Kiểm tra máy: `vad-sample-1.4.0-alpha.1-arm64-v8a.apk`. Máy 32-bit dùng bản `armeabi-v7a`.
+- APK ký bằng khóa thử nghiệm của CI, nên cần gỡ bản cũ trước khi cài. **Gỡ app ghi chú sẽ xóa các ghi chú trong máy**, hãy chia sẻ chúng ra ngoài trước.
+- Kiểm các tệp tải về bằng `sha256sum -c SHA256SUMS`.
+
 ## [1.3.0-alpha.1]
 
 Bản alpha thêm màn hình tự đo hiệu năng trên điện thoại và số liệu cho thấy VAD giúp gì cho nhận dạng tiếng Việt. API và model của SDK không đổi so với 1.2.0-alpha.1.
