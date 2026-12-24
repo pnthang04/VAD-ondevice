@@ -14,8 +14,8 @@ android {
         applicationId = "io.github.pnthang04.vad.sample"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1.0-alpha.1"
+        versionCode = 3
+        versionName = "1.2.0-alpha.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
@@ -61,7 +61,7 @@ androidComponents {
 
 dependencies {
     if (ciReleaseTest.get()) {
-        implementation("io.github.pnthang04.vad:vad:1.1.0-alpha.1")
+        implementation("io.github.pnthang04.vad:vad:1.2.0-alpha.1")
     } else {
         implementation(project(":vad"))
     }
