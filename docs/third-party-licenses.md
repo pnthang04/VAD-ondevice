@@ -1,6 +1,6 @@
 # Thông báo giấy phép bên thứ ba
 
-Tài liệu này ghi nhận giấy phép của các thành phần bên thứ ba được xác định trong phạm vi Android VAD. Giấy phép cho mã nguồn của dự án đang chờ người dùng quyết định.
+Tài liệu này ghi nhận giấy phép của các thành phần bên thứ ba được xác định trong phạm vi Android VAD. Mã nguồn của dự án theo [MIT](../LICENSE). TEN VAD và WebRTC VAD chỉ được cài tạm trên CI để [so sánh](benchmarks.md), không nằm trong gói phân phối.
 
 ## Silero VAD
 

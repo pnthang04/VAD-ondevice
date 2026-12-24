@@ -1,5 +1,7 @@
 # Đánh giá VAD
 
+Báo cáo chi tiết theo frame 32 ms. So sánh với VAD khác và cấu hình ít báo nhầm nằm ở [benchmarks.md](benchmarks.md).
+
 ## Tổng kết đánh giá chuẩn (20/12/2026)
 
 **Chưa đủ cơ sở xác nhận chất lượng VAD cho ứng dụng điện thoại tiếng Việt.** ViYT-Diar có nhãn tay là đối chứng tiếng Việt quan trọng nhất hiện có. FAR của A/B trên 4,44 phút non-speech là 63,12%/76,78%, trong khi FLEURS sạch có 1,53 phút non-speech và FAR 0,87%/2,41%. Hai phép đo được lặp lại và khớp kết quả trước đây. Khoảng lặng chèn trong FLEURS khiến phép đo FAR sạch dễ hơn nhiều. ViYT-Diar có cả báo nhầm do giữ trạng thái và xác suất cao kéo dài xa biên nhãn. Cần nghe các đoạn này để xác định nội dung âm thanh và kiểm tra nhãn nguồn.

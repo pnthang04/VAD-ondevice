@@ -1,0 +1,120 @@
+# Benchmark
+
+So sánh trên 122,6 phút audio công khai có nhãn do người gán hoặc người kiểm. Lượt chạy: [Benchmark trên GitHub Actions](https://github.com/pnthang04/VAD-ondevice/actions/runs/51483646160), commit `a307f3f`. Dữ liệu gốc của các bảng: [vad-comparison.json](benchmarks/vad-comparison.json).
+
+## So với VAD khác
+
+Chấm quyết định của từng frame, chưa làm mượt. Silero và TEN VAD dùng ngưỡng 0,5. **Báo nhầm** là tỷ lệ thời gian không có tiếng nói bị báo là có. **AUC** đo khả năng phân biệt mà không phụ thuộc ngưỡng, WebRTC chỉ trả có hoặc không nên không có AUC.
+
+### ViYT-Diar, tiếng Việt (20 video)
+
+| VAD | F1 [CI 95%] | Bỏ sót | Báo nhầm [CI 95%] | AUC |
+|---|---:|---:|---:|---:|
+| **Dự án này (Silero 16 kHz)** | 93,7% [89,5–95,9] | 4,3% | 31,3% [15,4–48,5] | 0,921 |
+| TEN VAD | 92,7% [88,1–95,3] | 3,4% | 43,8% [29,2–58,0] | 0,908 |
+| WebRTC, mức 0 | 89,1% [84,1–92,8] | 0,7% | 87,2% [79,9–92,2] | — |
+| WebRTC, mức 1 | 89,3% [84,3–93,0] | 0,9% | 84,5% [77,0–90,1] | — |
+| WebRTC, mức 2 | 89,5% [84,7–93,0] | 2,2% | 76,8% [66,5–84,8] | — |
+| WebRTC, mức 3 | 89,7% [85,0–93,1] | 5,7% | 58,8% [44,2–71,9] | — |
+
+### Indic DiarBench, 4 ngôn ngữ Ấn Độ (12 bản ghi)
+
+| VAD | F1 [CI 95%] | Bỏ sót | Báo nhầm [CI 95%] | AUC |
+|---|---:|---:|---:|---:|
+| **Dự án này (Silero 16 kHz)** | 95,1% [94,1–96,2] | 9,1% | 4,5% [2,6–7,2] | 0,964 |
+| TEN VAD | 95,3% [94,3–96,4] | 8,5% | 9,1% [6,1–12,5] | 0,962 |
+| WebRTC, mức 0 | 96,8% [95,8–97,6] | 3,4% | 44,9% [28,2–61,3] | — |
+| WebRTC, mức 1 | 96,7% [95,8–97,6] | 3,6% | 44,0% [27,6–59,8] | — |
+| WebRTC, mức 2 | 96,2% [95,3–97,1] | 5,1% | 35,5% [19,0–51,8] | — |
+| WebRTC, mức 3 | 93,7% [92,7–94,8] | 11,1% | 12,2% [5,4–18,7] | — |
+
+### VoxConverse, video nhiều người nói (8 bản ghi)
+
+| VAD | F1 [CI 95%] | Bỏ sót | Báo nhầm [CI 95%] | AUC |
+|---|---:|---:|---:|---:|
+| **Dự án này (Silero 16 kHz)** | 94,3% [91,9–96,0] | 8,6% | 15,2% [10,4–18,5] | 0,949 |
+| TEN VAD | 94,1% [91,2–96,1] | 7,2% | 26,6% [17,8–31,3] | 0,942 |
+| WebRTC, mức 0 | 92,6% [87,9–95,8] | 2,5% | 79,1% [70,2–83,8] | — |
+| WebRTC, mức 1 | 92,5% [87,9–95,8] | 3,2% | 75,0% [65,2–80,2] | — |
+| WebRTC, mức 2 | 92,0% [87,6–95,1] | 5,5% | 65,6% [51,8–71,5] | — |
+| WebRTC, mức 3 | 88,1% [83,9–91,2] | 16,5% | 36,4% [25,3–42,0] | — |
+
+### AMI, họp tiếng Anh (2 bản ghi)
+
+| VAD | F1 [CI 95%] | Bỏ sót | Báo nhầm [CI 95%] | AUC |
+|---|---:|---:|---:|---:|
+| **Dự án này (Silero 16 kHz)** | 88,5% [85,9–91,7] | 20,3% | 1,9% [0,4–3,4] | 0,948 |
+| TEN VAD | 90,7% [89,5–92,4] | 15,9% | 4,3% [3,1–5,7] | 0,959 |
+| WebRTC, mức 0 | 90,0% [89,7–90,4] | 5,6% | 52,1% [43,8–60,0] | — |
+| WebRTC, mức 1 | 90,0% [89,4–90,7] | 6,8% | 47,3% [37,1–57,0] | — |
+| WebRTC, mức 2 | 88,9% [88,0–90,1] | 10,3% | 40,6% [27,8–52,8] | — |
+| WebRTC, mức 3 | 82,6% [78,0–88,2] | 26,3% | 16,1% [15,1–17,0] | — |
+
+Trên tiếng Việt, Silero có F1, báo nhầm và AUC tốt nhất, còn TEN VAD bỏ sót ít hơn. Khoảng tin cậy của hai bộ chồng nhau. Ở phòng họp AMI, TEN VAD có AUC cao hơn và bỏ sót ít hơn. AMI chỉ có hai bản ghi nên khoảng tin cậy của tập này ít ý nghĩa.
+
+## Cấu hình ít báo nhầm
+
+Cấu hình mặc định giữ trạng thái nói thêm 320 ms và dùng ngưỡng thấp, nên báo nhầm nhiều ở những khoảng nghỉ ngắn. `VadConfig.PRECISE` được chọn từ 70 tổ hợp ngưỡng và thời gian giữ, tối thiểu trung bình của bỏ sót và báo nhầm trên ba tập **không có tiếng Việt**. Kết quả: bắt đầu 0,80, kết thúc 0,65, giữ 128 ms.
+
+| Tập | F1 | Bỏ sót | Báo nhầm |
+|---|---:|---:|---:|
+| Indic (dùng để chọn) | 97,5% → 95,3% | 3,3% → 8,6% | 25,2% → 4,5% |
+| VoxConverse (dùng để chọn) | 95,8% → 94,5% | 2,4% → 8,5% | 37,9% → 12,4% |
+| AMI (dùng để chọn) | 93,3% → 87,9% | 10,3% → 20,9% | 8,7% → 2,7% |
+| **ViYT-Diar, tiếng Việt (chỉ để chấm)** | 91,3% → 91,9% | 1,6% → 6,1% | 63,0% → 38,6% |
+
+Mức thay đổi trên ViYT-Diar, tính theo cặp từng video, đơn vị điểm phần trăm:
+
+| Chỉ số | Thay đổi | CI 95% |
+|---|---:|---:|
+| Báo nhầm | −24,4 | −31,1 đến −18,7 |
+| Bỏ sót | +4,5 | +3,5 đến +5,6 |
+| F1 | +0,6 | −0,5 đến +1,6 |
+
+Báo nhầm giảm rõ, bỏ sót tăng, F1 chưa khác biệt đáng kể. Kết quả của cấu hình mặc định trên ViYT-Diar đã được biết từ lượt đánh giá trước, còn việc chọn `PRECISE` không dùng tập này.
+
+## Tiếng nói bị mất trong câu trả ra
+
+`UtteranceSegmenter` thêm 256 ms trước và 192 ms sau câu, và chỉ kết thúc câu sau 1.280 ms im lặng. Bảng dưới là tỷ lệ tiếng nói có nhãn **không** nằm trong câu nào:
+
+| Tập | `DEFAULT` | `PRECISE` |
+|---|---:|---:|
+| ViYT-Diar, tiếng Việt | 0,00% | 0,07% |
+| Indic | 0,00% | 0,09% |
+| VoxConverse | 0,41% | 0,66% |
+| AMI | 3,49% | 4,53% |
+
+Vì khoảng nghỉ trong câu được giữ lại, các câu này vẫn chứa cả đoạn không có tiếng nói. Tỷ lệ mất ở AMI cao hơn do mic đặt xa.
+
+## Tốc độ
+
+Hệ số thời gian thực trên runner x86_64 của GitHub, một luồng, gọi qua Python. Giá trị càng nhỏ càng nhanh, 0,002 nghĩa là xử lý một giây audio mất khoảng 2 ms.
+
+| VAD | Hệ số |
+|---|---:|
+| **Dự án này (Silero 16 kHz)** | 0,00232 |
+| TEN VAD | 0,00503 |
+| WebRTC, mức 3 | 0,00016 |
+
+WebRTC nhanh nhất vì không dùng mạng nơ-ron. Các số này gồm chi phí gọi từ Python và không đại diện cho điện thoại.
+
+## Cách đo
+
+- Mọi VAD nhận cùng audio PCM16 16 kHz. Kết quả được đưa về lưới 10 ms chung, nên frame 10, 16 hay 32 ms được đối xử như nhau.
+- Đếm gộp trên toàn tập. Khoảng tin cậy 95% lấy mẫu lại theo từng bản ghi, 1000 lần, seed 20261224.
+- Audio, nhãn và model được khóa bằng SHA-256. Bản so sánh: TEN VAD commit `d3bf5b1`, `webrtcvad-wheels` 2.0.14.post1. Hai bộ này chỉ dùng để đo, không nằm trong sản phẩm.
+- Số trong [báo cáo đánh giá chi tiết](evaluation.md) tính theo frame 32 ms nên lệch nhẹ, ví dụ báo nhầm mặc định là 63,12% thay vì 63,0%.
+
+Chạy lại:
+
+```sh
+python -m pip install -r reference/requirements.txt webrtcvad-wheels==2.0.14.post1
+python reference/fetch_human_vad.py    # tải khoảng 250 MB
+python reference/compare_vads.py
+```
+
+Thiếu gói nào thì script bỏ qua VAD đó. Cách cài TEN VAD nằm trong [workflow](../.github/workflows/benchmark.yml).
+
+## Chưa đo
+
+Chưa có bản thu từ điện thoại thật, chưa kiểm lại nhãn bằng tai, và chưa đo độ trễ từ lúc nói đến callback. Phần lớn audio tiếng Việt là video YouTube, nên kết quả có thể khác khi người dùng nói gần mic.
