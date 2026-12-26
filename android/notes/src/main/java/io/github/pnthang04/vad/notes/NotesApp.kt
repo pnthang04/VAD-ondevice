@@ -2,6 +2,7 @@ package io.github.pnthang04.vad.notes
 
 import ai.onnxruntime.OrtEnvironment
 import android.app.Application
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.content.res.AssetManager
@@ -156,10 +157,14 @@ class NotesApp : Application() {
         }
     }
 
-    private fun displayName(uri: Uri): String? =
-        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-            if (it.moveToFirst()) it.getString(0)?.substringBeforeLast('.')?.trim()?.ifEmpty { null } else null
+    private fun displayName(uri: Uri): String? {
+        val provided = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
+            if (it.moveToFirst()) it.getString(0) else null
         }
+        // A plain file has no provider that could tell its name.
+        val name = provided ?: uri.lastPathSegment?.takeIf { uri.scheme == ContentResolver.SCHEME_FILE }
+        return name?.substringBeforeLast('.')?.trim()?.ifEmpty { null }
+    }
 
     private companion object {
         const val TAG = "VoiceNotes"
