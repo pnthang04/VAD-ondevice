@@ -34,7 +34,7 @@
 maven("https://pnthang04.github.io/VAD-ondevice/maven")
 
 // app/build.gradle.kts
-implementation("io.github.pnthang04.vad:vad:1.4.0-alpha.1")
+implementation("io.github.pnthang04.vad:vad:1.5.0-alpha.1")
 ```
 
 ```kotlin
