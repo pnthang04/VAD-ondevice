@@ -220,28 +220,31 @@ def scores(truth, guess, classes):
     return 2 * hit / max(given + wanted, 1)
 
 
-def train(folder, minutes, batch=384, peak=1.5e-3, start=None):
+def train(folder, minutes, batch=384, peak=1.5e-3, start=None, pause=2):
     """Trains for a fixed time, from the weights in [start] if given.
 
-    The state is saved every two minutes, and a second call continues from it.
+    The state is saved every [pause] minutes, and a second call continues from it.
     """
     import torch
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    half = lambda: torch.autocast("cuda", torch.float16, enabled=device == "cuda")
+    checked = 8000 if device == "cuda" else 1000
     torch.manual_seed(SEED)
     ids, labels = np.load(folder / "ids.npy", mmap_mode="r"), np.load(folder / "labels.npy", mmap_mode="r")
     held = 2_000_000    # the end of the shard selects nothing but shows progress
-    model = network().cuda()
+    model = network().to(device)
     print(f"{sum(p.numel() for p in model.parameters()) / 1e6:.1f}M parameters, {len(ids) / 1e6:.0f}M words", flush=True)
     decay = [p for p in model.parameters() if p.ndim > 1]
     optimizer = torch.optim.AdamW([{"params": decay, "weight_decay": .01},
                                    {"params": [p for p in model.parameters() if p.ndim < 2], "weight_decay": 0}],
                                   lr=peak, betas=(.9, .98), fused=True)
-    scaler = torch.amp.GradScaler()
+    scaler = torch.amp.GradScaler(enabled=device == "cuda")
     loss_of = torch.nn.functional.cross_entropy
 
     def windows(starts):
         rows = starts[:, None] + np.arange(LENGTH)
-        x = torch.from_numpy(ids[rows].astype(np.int64)).cuda(non_blocking=True)
-        y = torch.from_numpy(labels[rows].astype(np.int64)).cuda(non_blocking=True)
+        x = torch.from_numpy(ids[rows].astype(np.int64)).to(device, non_blocking=True)
+        y = torch.from_numpy(labels[rows].astype(np.int64)).to(device, non_blocking=True)
         # Half of the windows begin with a text and show nothing of the next one, as in use.
         closed = (x == EDGE_ID).cumsum(1) - (x == EDGE_ID).long()
         real = (closed < 2) | (x[:, :1] != EDGE_ID)
@@ -256,8 +259,8 @@ def train(folder, minutes, batch=384, peak=1.5e-3, start=None):
     def check():
         model.eval()
         found = []
-        with torch.no_grad(), torch.autocast("cuda", torch.float16):
-            for begin in np.array_split(held_edges[:8000], 20):
+        with torch.no_grad(), half():
+            for begin in np.array_split(held_edges[:checked], 20):
                 x, mark, case, real = windows(begin)
                 a, b = model(x, real)
                 found.append(torch.stack([mark, a.argmax(-1), case, b.argmax(-1)]).flatten(1).cpu().numpy())
@@ -268,9 +271,9 @@ def train(folder, minutes, batch=384, peak=1.5e-3, start=None):
 
     state, step, earlier = folder / "state.pt", 0, 0
     if start and not state.exists():
-        model.load_state_dict(torch.load(start, map_location="cuda"))
+        model.load_state_dict(torch.load(start, map_location=device))
     if state.exists():
-        saved = torch.load(state, map_location="cuda")
+        saved = torch.load(state, map_location=device)
         model.load_state_dict(saved["model"])
         optimizer.load_state_dict(saved["optimizer"])
         scaler.load_state_dict(saved["scaler"])
@@ -286,9 +289,9 @@ def train(folder, minutes, batch=384, peak=1.5e-3, start=None):
         begin[::2] = rng.choice(seen_edges, len(begin[::2]))
         x, mark, case, real = windows(begin)
         # The recognizer mishears some words, so the labels must not depend on every one of them.
-        noise = (torch.rand(x.shape, device="cuda") < .03) & (x != EDGE_ID)
-        x = torch.where(noise, torch.randint(1, 1 + KNOWN + BUCKETS, x.shape, device="cuda"), x)
-        with torch.autocast("cuda", torch.float16):
+        noise = (torch.rand(x.shape, device=device) < .03) & (x != EDGE_ID)
+        x = torch.where(noise, torch.randint(1, 1 + KNOWN + BUCKETS, x.shape, device=device), x)
+        with half():
             a, b = model(x, real)
             loss = loss_of(a.flatten(0, 1), mark.flatten(), ignore_index=IGNORED) + loss_of(b.flatten(0, 1), case.flatten())
         scaler.scale(loss).backward()
@@ -298,7 +301,7 @@ def train(folder, minutes, batch=384, peak=1.5e-3, start=None):
         scaler.update()
         optimizer.zero_grad(set_to_none=True)
         step += 1
-        if time.time() - last > 120:
+        if time.time() - last > 60 * pause:
             last = time.time()
             print(f"{spent * minutes:.0f} min step {step} loss {loss.item():.4f} dev mark/case F1 %.4f %.4f" % check(), flush=True)
             torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(), "scaler": scaler.state_dict(),
@@ -434,6 +437,8 @@ def main():
     parser.add_argument("--first", type=int, default=0, help="first row group to prepare")
     parser.add_argument("--minutes", type=float, default=75, help="training time")
     parser.add_argument("--peak", type=float, default=1.5e-3, help="highest learning rate")
+    parser.add_argument("--batch", type=int, default=384)
+    parser.add_argument("--pause", type=float, default=2, help="minutes between checks")
     parser.add_argument("--start", type=Path, help="weights to begin the training with")
     parser.add_argument("--reference", help="also score this Hugging Face model")
     parser.add_argument("--output", type=Path)
@@ -441,7 +446,7 @@ def main():
     if args.step == "prepare":
         prepare(args.folder, args.words, args.first)
     elif args.step == "train":
-        train(args.folder, args.minutes, peak=args.peak, start=args.start)
+        train(args.folder, args.minutes, args.batch, args.peak, args.start, args.pause)
     elif args.step == "export":
         export(args.folder)
     else:
