@@ -71,6 +71,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          set -o pipefail
           python3 android/ci/build_maven_repo.py web/dist/maven | tee version.txt
           echo "version=$(cat version.txt)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -82,9 +83,20 @@ jobs:
           gradle-version: '8.9'
           cache-disabled: true
       - name: Resolve the SDK as an external Gradle project
-        run: >-
-          gradle --no-daemon --console=plain -p android/ci/maven-consumer resolveSdk
-          -Prepository="file://$GITHUB_WORKSPACE/web/dist/maven" -PsdkVersion="${{ steps.maven.outputs.version }}"
+        env:
+          SDK_VERSION: ${{ steps.maven.outputs.version }}
+        run: |
+          set -o pipefail
+          # The dependencies come from public repositories, which sometimes refuse a download.
+          for attempt in 1 2 3; do
+            if gradle --no-daemon --console=plain -p android/ci/maven-consumer resolveSdk \
+              -Prepository="file://$GITHUB_WORKSPACE/web/dist/maven" -PsdkVersion="$SDK_VERSION" 2>&1 | tee resolve.log; then
+              exit 0
+            fi
+            echo "::warning title=SDK not resolved, attempt $attempt::$(grep -A6 'What went wrong' resolve.log | tr '\n' ' ' | cut -c1-600)"
+            sleep $((attempt * 20))
+          done
+          exit 1
       - name: Package Pages
         if: github.ref == 'refs/heads/main'
         run: tar --dereference --hard-dereference -C web/dist -cf "${{ runner.temp }}/artifact.tar" .
