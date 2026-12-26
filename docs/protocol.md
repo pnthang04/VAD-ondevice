@@ -131,3 +131,24 @@ Khóa ngày 27/12/2026, trước khi huấn luyện. Model đọc chữ thườn
 3. Xử lý 128 tiếng dưới **50 ms** trên một luồng CPU máy tính.
 
 Không đạt thì app giữ chữ không dấu câu, và kết quả vẫn được ghi lại.
+
+### Kết quả vòng 1: không đạt
+
+Chấm một lần ngày 27/12/2026. Model 9,4 MB, 128 tiếng mất 11,7 ms trên một luồng CPU. Số đầy đủ: [`punctuation.json`](benchmarks/punctuation.json).
+
+| Tập test | Model nhỏ: dấu câu / chữ hoa | Mốc: dấu câu / chữ hoa | Chênh |
+|---|---:|---:|---:|
+| FineWeb-2 | 0,548 / 0,753 | 0,716 / 0,822 | −0,168 / −0,069 |
+| FLORES-200 | 0,631 / 0,804 | 0,757 / 0,857 | −0,127 / −0,052 |
+
+Điều kiện 2 và 3 đạt, điều kiện 1 trượt ở cả bốn điểm. Model này không được đưa vào app.
+
+**Nguyên nhân**, tìm trên 1.500 đoạn của phần `train` chưa dùng để huấn luyện: model chỉ thấy 17% dấu chấm cuối đoạn, mốc thấy 90%. Bỏ tiếng cuối mỗi đoạn, F1 dấu câu là 0,669 so với 0,694. Khi huấn luyện, chữ được cắt ở vị trí bất kỳ, nên model chưa từng gặp chỗ bắt đầu và kết thúc của một đoạn.
+
+### Vòng 2
+
+Khóa ngày 27/12/2026, trước khi huấn luyện tiếp. Thay đổi duy nhất về phương pháp: dữ liệu có dấu hiệu bắt đầu và kết thúc đoạn, và model học tiếp từ vòng 1.
+
+- **Mốc so sánh, cách chấm và ba điều kiện đạt:** giữ nguyên.
+- **Dữ liệu test mới, chấm một lần:** 1.500 đoạn khác của phần `test` FineWeb-2, và phần `dev` của FLORES-200. Cả hai chưa được model nào của dự án đọc.
+- Nếu trượt thì dừng hướng này, không có vòng 3 trên cùng loại dữ liệu.
