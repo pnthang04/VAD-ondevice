@@ -42,7 +42,7 @@ class ScribeTest {
                 closed++
             }
         }
-    })
+    }, { Editor(null) })
 
     private fun work() {
         scribe.next()

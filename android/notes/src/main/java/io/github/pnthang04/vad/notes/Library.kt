@@ -13,9 +13,11 @@ internal const val RATE = 16_000
  * One spoken sentence, or a pause during which the microphone was not available.
  * @property start First sample in the audio. Text that never had audio has [start] equal to [end].
  * @property text Null until the sentence has been recognized.
+ * @property heard The words of the recognizer behind [text], or null when the user typed the text.
  * @property missingMs Length of the interruption, or 0 for a sentence.
  */
-internal data class Segment(val start: Long, val end: Long, val text: String? = null, val missingMs: Long = 0) {
+internal data class Segment(val start: Long, val end: Long, val text: String? = null, val missingMs: Long = 0,
+    val heard: String? = null) {
     val spoken: Boolean get() = missingMs == 0L
 }
 
@@ -99,9 +101,13 @@ internal class Library(
         it.copy(segments = it.segments + Segment(at, at, "", missingMs))
     }
 
-    fun write(id: Long, index: Int, text: String) {
-        if (recordings[id]?.segments?.getOrNull(index)?.text == text) return
-        change(id, "text\t$index\t${escape(text)}") { it.withText(index, text) }
+    /** @param heard What the recognizer heard, or null when the user typed the text. */
+    fun write(id: Long, index: Int, text: String, heard: String? = null) {
+        val segment = recordings[id]?.segments?.getOrNull(index)
+        if (segment == null || segment.text == text && (heard == null || heard == segment.heard)) return
+        change(id, "text\t$index\t${escape(text)}" + if (heard == null) "" else "\t${escape(heard)}") {
+            it.copy(segments = it.segments.toMutableList().also { all -> all[index] = segment.copy(text = text, heard = heard) })
+        }
     }
 
     fun rename(id: Long, name: String) = change(id, "name\t${escape(name)}") { it.copy(name = name.ifBlank { null }) }
@@ -185,11 +191,6 @@ internal class Library(
 
         fun unescape(text: String) = Regex("\\\\(.)").replace(text) { if (it.groupValues[1] == "n") "\n" else it.groupValues[1] }
 
-        fun Recording.withText(index: Int, text: String): Recording {
-            if (index !in segments.indices) return this
-            return copy(segments = segments.toMutableList().also { it[index] = it[index].copy(text = text) })
-        }
-
         fun read(id: Long, journal: String, hasAudio: Boolean): Recording {
             var name: String? = null
             val segments = ArrayList<Segment>()
@@ -207,7 +208,7 @@ internal class Library(
                     "name" -> name = unescape(part[1]).ifBlank { null }
                     "sentence" -> segments += Segment(part[1].toLong(), part[2].toLong())
                     "gap" -> segments += Segment(part[1].toLong(), part[1].toLong(), "", part[2].toLong())
-                    "text" -> part[1].toInt().let { segments[it] = segments[it].copy(text = unescape(part[2])) }
+                    "text" -> part[1].toInt().let { segments[it] = segments[it].copy(text = unescape(part[2]), heard = part.getOrNull(3)?.let(::unescape)) }
                     "complete" -> {
                         samples = part[1].toLong()
                         complete = true

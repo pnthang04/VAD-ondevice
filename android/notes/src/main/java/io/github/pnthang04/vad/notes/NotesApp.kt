@@ -55,6 +55,7 @@ class NotesApp : Application() {
     internal val scribe: Scribe by lazy {
         Scribe(library, Executors.newSingleThreadExecutor { Thread(it, "Scribe") }, main, ::changed,
             { SileroVad.fromAsset(assets, "silero_vad.onnx") }, { openRecognizer(assets) },
+            { openEditor(assets) },
         ).also { it.keepAudio = keepAudio }
     }
     internal val player by lazy { Player(this, main, ::changed) }
@@ -169,6 +170,10 @@ class NotesApp : Application() {
     private companion object {
         const val TAG = "VoiceNotes"
     }
+}
+
+internal fun openEditor(assets: AssetManager): Editor {
+    return Editor(null)
 }
 
 /** Maps the model straight from the APK, where it is stored without compression. */

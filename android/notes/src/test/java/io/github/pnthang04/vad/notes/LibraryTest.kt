@@ -45,6 +45,18 @@ class LibraryTest {
     }
 
     @Test
+    fun correctionsOfTheUserAreToldApartFromRecognizedText() {
+        val library = open()
+        val id = library.create().id
+        repeat(2) { library.addSentence(id, it * 512L, it * 512L + 512) }
+        library.write(id, 0, "Có 25 người.", "có hai mươi lăm người")
+        library.write(id, 1, "Sai rồi", "sai rồi")
+        library.write(id, 1, "Đúng rồi")
+        assertEquals(listOf("có hai mươi lăm người", null), open()[id]?.segments?.map { it.heard })
+        assertEquals("Đúng rồi", open()[id]?.segments?.last()?.text)
+    }
+
+    @Test
     fun anEntryThatWasCutOffIsIgnored() {
         val library = open()
         val id = library.create().id

@@ -100,7 +100,7 @@ class NotesInstrumentedTest {
         assertFalse(recording.partial)
         assertTrue("Length ${recording.samples} of ${fixture.audio.size}",
             abs(recording.samples - fixture.audio.size) < RATE / 4)
-        val rate = wordErrorRate(fixture.words, words(recording.segments.joinToString(" ") { it.text.orEmpty() }))
+        val rate = wordErrorRate(fixture.words, words(recording.segments.joinToString(" ") { it.heard.orEmpty() }))
         Log.i("VoiceNotes", "NOTES_BENCHMARK file wer=$rate totalMs=$taken audioMs=${recording.samples / 16}")
         assertTrue("Word error rate $rate", rate <= 0.2)
 

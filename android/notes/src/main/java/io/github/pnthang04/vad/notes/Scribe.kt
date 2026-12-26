@@ -18,12 +18,14 @@ internal class Scribe(
     private val changed: () -> Unit,
     private val openVad: () -> SileroVad,
     private val openRecognizer: () -> SpeechRecognizer,
+    private val openEditor: () -> Editor,
 ) {
     private class Copy(val id: Long, val run: (SoundWriter, () -> Boolean) -> Unit) {
         @Volatile var wanted = true
     }
 
-    private var recognizer: SpeechRecognizer? = null // Only used by the worker.
+    private var recognizer: SpeechRecognizer? = null // Both are only used by the worker.
+    private var editor: Editor? = null
     private val copies = ArrayDeque<Copy>()
     private var copying: Copy? = null
     private val written = HashSet<Long>()
@@ -82,6 +84,8 @@ internal class Scribe(
             if (!keepReady) worker.execute {
                 recognizer?.close()
                 recognizer = null
+                editor?.close()
+                editor = null
             }
             if (finished) changed()
             return
@@ -163,18 +167,23 @@ internal class Scribe(
         val id = recording.id
         val index = recording.segments.indexOfFirst { it.text == null }
         val (start, end) = recording.segments[index]
+        // The words before a sentence help to place marks, and those after it can still change its end.
+        val earlier = (index - 1 downTo maxOf(index - CONTEXT, 0)).takeWhile { recording.segments[it].spoken }.reversed()
+        val context = earlier.map { recording.segments[it].run { heard ?: text.orEmpty() } }
         val file = library.sound(id)
         current = id
         return {
-            val text = runCatching { recognize(file, start, end) }.recoverCatching {
+            val result = runCatching { recognize(file, start, end) }.recoverCatching {
                 // A fresh recognizer helps when memory was short for a moment.
                 runCatching { recognizer?.close() }
                 recognizer = null
                 recognize(file, start, end)
-            }
+            }.mapCatching { heard -> heard to (editor ?: openEditor().also { editor = it }).edit(context + heard) }
             val done: () -> Unit = {
-                text.onSuccess {
-                    library.write(id, index, it)
+                result.onSuccess { (heard, texts) ->
+                    library.write(id, index, texts.last(), heard)
+                    val before = library[id]?.segments?.getOrNull(index - 1)?.heard
+                    if (before != null && texts.size > 1) library.write(id, index - 1, texts[texts.size - 2], before)
                     written += id
                 }.onFailure { failed = library[id] != null }
             }
@@ -186,5 +195,9 @@ internal class Scribe(
         library.settle()
         val audio = SoundReader(file).use { it.floats(start, (end - start).toInt()) }
         return (recognizer ?: openRecognizer().also { recognizer = it }).transcribe(audio)
+    }
+
+    private companion object {
+        const val CONTEXT = 3
     }
 }
