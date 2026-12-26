@@ -1,10 +1,13 @@
 # Ghi chú giọng nói
 
-App Android viết lại lời nói tiếng Việt thành chữ, chạy hoàn toàn trên máy. App cho thấy SDK làm được gì trong một sản phẩm thật: VAD cắt lời nói thành từng câu, bộ nhận dạng chỉ chạy khi có người nói.
+App Android ghi bài giảng, cuộc họp rồi viết lại thành chữ tiếng Việt, chạy hoàn toàn trên máy. App cho thấy SDK làm được gì trong một sản phẩm thật: VAD tìm từng câu, nên bộ nhận dạng không phải chạy qua những khoảng lặng.
 
-- **Không có quyền mạng.** Hệ điều hành chặn app gửi dữ liệu ra ngoài. Ghi chú chỉ rời máy khi bạn bấm Chia sẻ.
-- **Không lưu âm thanh.** Âm thanh nằm trong bộ nhớ cho đến khi câu được viết xong.
-- **Sửa được ngay.** Ghi chú là văn bản thường, có thể gõ thêm trong lúc đang ghi.
+- **Ghi được khi tắt màn hình.** Trong lúc ghi có thông báo với nút Dừng. Khi cuộc gọi hoặc app khác chiếm mic, phần đã ghi được giữ, app tự ghi tiếp và đánh dấu đoạn bị thiếu.
+- **Nghe lại từng câu.** Mỗi câu có mốc giờ. Chạm để nghe, giữ lâu để sửa.
+- **Mở tệp có sẵn.** Nhận âm thanh hoặc video mà điện thoại giải mã được (M4A, MP3, WAV, MP4…), từ nút Mở tệp hoặc từ nút Chia sẻ của app khác.
+- **Lấy ra được.** Chia sẻ chữ, hoặc lưu thành TXT, phụ đề SRT và âm thanh WAV.
+- **Không có quyền mạng.** Hệ điều hành chặn app gửi dữ liệu ra ngoài. Bản ghi chỉ rời máy khi bạn chia sẻ hoặc lưu ra chỗ khác.
+- **Bạn chọn có giữ âm thanh hay không.** Mặc định là giữ, khoảng 29 MB mỗi giờ. Tắt "Giữ âm thanh sau khi viết xong" thì app chỉ giữ chữ của các bản ghi sau đó.
 
 <img src="../../docs/images/voice-notes.webp" width="480" alt="Danh sách ghi chú và một ghi chú đang mở">
 
@@ -13,21 +16,28 @@ App Android viết lại lời nói tiếng Việt thành chữ, chạy hoàn to
 ```mermaid
 flowchart LR
     Mic["Mic"] --> SDK["SDK VAD<br/>cấu hình SENSITIVE"]
-    SDK -->|từng câu| Queue["Hàng đợi<br/>tối đa 5 phút lời nói"]
-    Queue --> ASR["Zipformer tiếng Việt<br/>ONNX Runtime"]
-    ASR --> Note["Ghi chú .txt"]
+    SDK -->|mọi frame| Disk["Âm thanh trên máy<br/>ADPCM 4 bit"]
+    SDK -->|mốc từng câu| Log["Nhật ký bản ghi"]
+    File["Tệp có sẵn"] --> Disk
+    Disk --> Scribe["Zipformer tiếng Việt<br/>theo tốc độ của máy"]
+    Log --> Scribe
+    Scribe -->|chữ| Log
 ```
 
 | Phần | Vai trò |
 |---|---|
-| `Dictation` | Nối mic, bộ nhận dạng và ghi chú. Sống cùng ứng dụng nên xoay màn hình không làm ngắt |
-| `Transcriber` | Nhận dạng lần lượt từng câu trên một luồng riêng. Mic không bao giờ phải chờ |
+| `Recorder` | Ghi mọi frame xuống máy và đánh dấu từng câu. Tự nối lại khi mic bị chiếm |
+| `Library`, `Adpcm` | Mỗi bản ghi một thư mục: âm thanh và một nhật ký chỉ ghi thêm |
+| `Scribe` | Viết chữ lần lượt từng câu từ âm thanh đã lưu, làm tiếp việc dở khi app mở lại |
+| `AudioFile` | Giải mã tệp bằng codec của điện thoại, đổi về 16 kHz bằng bộ lọc của SDK |
+| `WorkService` | Giữ app chạy khi tắt màn hình, trong lúc ghi và lúc viết nốt |
 | `ZipformerRecognizer`, `FilterBank` | Trích đặc trưng và giải mã bằng Kotlin, không cần thêm thư viện native |
-| `NoteBook` | Mỗi ghi chú một tệp văn bản, ghi xong mới thay tệp cũ |
 
-- Model nằm trong APK không nén và được ánh xạ thẳng vào bộ nhớ, nên app không chép thêm bản thứ hai ra máy.
-- App nhả model khi ra nền và đã viết xong mọi câu.
+- **Ghi và viết chữ tách rời nhau.** Máy chậm thì chữ ra muộn hơn, nhưng âm thanh không mất và RAM không tăng theo độ dài bản ghi.
+- **App bị tắt giữa chừng vẫn giữ được phần đã ghi.** Khối âm thanh được giao cho hệ điều hành ngay sau mỗi 32 ms. Lần mở sau, app tìm nốt các câu chưa đánh dấu rồi viết tiếp.
+- **Nén âm thanh không làm nhận dạng kém đi.** Trên 43 bản ghi dev (3.698 từ), tỷ lệ sai từ là 6,5% với âm thanh đã nén và 6,6% với bản gốc.
 - Câu kết thúc sau 1,28 giây im lặng, dài tối đa 15 giây. Trên 36 bản ghi dev, chờ 0,8 giây làm tỷ lệ sai từ tăng từ 6,1% lên 6,6%.
+- Model nằm trong APK không nén và được ánh xạ thẳng vào bộ nhớ. App nhả model khi không còn việc.
 
 ## Số đo trên emulator
 
@@ -52,11 +62,11 @@ cd android
 gradle :notes:testDebugUnitTest :notes:assembleDebug
 ```
 
-Test so đặc trưng và chữ của bản Kotlin với bản Python, chạy cả đoạn ghi qua VAD rồi nhận dạng, và lặp lại trên emulator Android 7 và 15.
+Test so đặc trưng và chữ của bản Kotlin với bản Python, giả lập mic bị ngắt, app bị tắt và bộ nhớ thiếu. Trên emulator Android 7 và 15, test mở một tệp M4A, viết chữ, nghe lại, xuất phụ đề, và ghi tiếp khi app đã ẩn.
 
 ## Giới hạn
 
 - Chữ ra không có dấu câu, chữ số được viết bằng lời.
-- App chỉ ghi khi đang mở trên màn hình.
+- Một số hãng điện thoại tự tắt app chạy nền dù có thông báo. Khi đó bản ghi dừng ở lúc bị tắt.
 - Nhạc to bằng giọng nói làm sai khoảng một phần ba số từ. [Số liệu](../../docs/benchmarks.md#tác-dụng-với-nhận-dạng-tiếng-việt)
 - Chưa đo trên điện thoại thật.

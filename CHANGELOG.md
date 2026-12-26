@@ -2,6 +2,18 @@
 
 Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung ghi chú phát hành do workflow Release trích xuất.
 
+## [Chưa phát hành]
+
+### Thêm mới
+
+- App ghi chú ghi được khi tắt màn hình, giữ âm thanh với mốc giờ từng câu, nghe lại và sửa từng câu.
+- App ghi chú mở được tệp âm thanh và video, tìm kiếm, và xuất TXT, SRT, WAV.
+- SDK: `VadAudioListener` giao cho host đúng âm thanh mà model nhận; `PcmFrameAssembler` công khai để phân tích âm thanh không đến từ mic.
+
+### Thay đổi
+
+- App ghi chú giữ âm thanh trên máy theo mặc định, có thể tắt trong menu. Ghi chú của bản 1.4 được chuyển sang tự động.
+
 ## [1.4.0-alpha.1]
 
 Bản alpha thêm app **Ghi chú giọng nói**, dùng SDK để viết lại lời nói tiếng Việt thành chữ ngay trên máy. API và model của SDK không đổi so với 1.3.0-alpha.1.

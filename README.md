@@ -22,7 +22,7 @@
 | | |
 |---|---|
 | **SDK Android** | Kotlin, API 24+. Thu mic hoặc nhận PCM, trả xác suất, sự kiện và **nguyên câu nói đã cắt sẵn** để đưa vào nhận dạng giọng nói. |
-| **Ghi chú giọng nói** | App Android dùng chính SDK này: nói là thành chữ, nhận dạng tiếng Việt ngay trên máy, không xin quyền mạng, không lưu âm thanh. [Chi tiết](android/notes) |
+| **Ghi chú giọng nói** | App Android dùng chính SDK này: ghi bài giảng, cuộc họp cả khi tắt màn hình hoặc mở tệp có sẵn, rồi viết thành chữ tiếng Việt ngay trên máy. Chạm một câu để nghe lại. Không xin quyền mạng. [Chi tiết](android/notes) |
 | **VAD Studio** | Web app cài được, chạy ngoại tuyến. Cắt khoảng lặng, xuất WAV, JSON, SRT. |
 | **Đánh giá** | Đo trên nhãn người gán, so với TEN VAD và WebRTC, chạy lại được trên CI. |
 | **Phát hành** | Mỗi tag tự kiểm thử trên Android 7, 10 và 15, rồi đăng AAR, APK, checksum và kho Maven. |
