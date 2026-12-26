@@ -21,6 +21,10 @@ Bản POC cho VAD chạy trên thiết bị, ưu tiên tiếng Việt.
 
 Mỗi bản phát hành gồm AAR, POM, Gradle metadata, APK của app mẫu và app ghi chú cho `arm64-v8a` và `armeabi-v7a`, `LICENSE` và `SHA256SUMS`. Push nhánh `thang/dev/cd` để chạy thử mà không phát hành.
 
+## v1.5.0-alpha.1 — Ghi bài giảng, cuộc họp
+
+Nội dung nằm trong [CHANGELOG.md](../CHANGELOG.md).
+
 ## v1.4.0-alpha.1 — App ghi chú giọng nói
 
 Nội dung nằm trong [CHANGELOG.md](../CHANGELOG.md).

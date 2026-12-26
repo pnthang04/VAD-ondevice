@@ -2,7 +2,9 @@
 
 Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung ghi chú phát hành do workflow Release trích xuất.
 
-## [Chưa phát hành]
+## [1.5.0-alpha.1]
+
+Bản alpha biến app Ghi chú giọng nói thành máy ghi bài giảng, cuộc họp: ghi khi tắt màn hình, nghe lại từng câu, mở tệp có sẵn. SDK thêm hai API và không đổi API cũ. Model không đổi.
 
 ### Thêm mới
 
@@ -13,7 +15,19 @@ Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung g
 
 ### Thay đổi
 
-- App ghi chú giữ âm thanh trên máy theo mặc định, có thể tắt trong menu. Ghi chú của bản 1.4 được chuyển sang tự động.
+- App ghi chú giữ âm thanh trên máy theo mặc định, khoảng 29 MB mỗi giờ. Có thể tắt trong menu.
+
+### Giới hạn
+
+- Chữ ra chưa có dấu câu.
+- Mới kiểm thử trên emulator Android 7 và 15. Chưa đo trên điện thoại thật: tốc độ viết chữ, pin, và việc hãng máy tự tắt app chạy nền.
+- Nhạc to bằng giọng nói làm sai khoảng một phần ba số từ.
+
+### Tải và cài
+
+- App ghi chú: `voice-notes-1.5.0-alpha.1-arm64-v8a.apk`. App mẫu và màn hình Kiểm tra máy: `vad-sample-1.5.0-alpha.1-arm64-v8a.apk`. Máy 32-bit dùng bản `armeabi-v7a`.
+- APK ký bằng khóa thử nghiệm của CI, nên cần gỡ bản cũ trước khi cài. **Gỡ app ghi chú sẽ xóa các bản ghi trong máy**, hãy lưu chúng ra ngoài trước.
+- Kiểm các tệp tải về bằng `sha256sum -c SHA256SUMS`.
 
 ## [1.4.0-alpha.1]
 
