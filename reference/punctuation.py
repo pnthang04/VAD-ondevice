@@ -262,7 +262,7 @@ def train(folder, minutes, batch=384, peak=1.5e-3):
     rng = np.random.default_rng([SEED, step])
     started, last = time.time() - earlier, 0
     while (spent := (time.time() - started) / 60 / minutes) < 1:
-        rate = peak * min(1, (step + 1) / 1000) * max(.02, .5 * (1 + np.cos(np.pi * spent)))
+        rate = float(peak * min(1, (step + 1) / 1000) * max(.02, .5 * (1 + np.cos(np.pi * spent))))
         for group in optimizer.param_groups:
             group["lr"] = rate
         x, mark, case = windows(rng.integers(0, len(ids) - held - LENGTH, batch))
