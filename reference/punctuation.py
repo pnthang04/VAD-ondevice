@@ -132,8 +132,11 @@ def encode(job):
     return np.array(ids, np.uint16), np.array(labels, np.uint8)
 
 
-def prepare(folder, words):
-    """Downloads one shard and stores syllable numbers and labels as flat arrays."""
+def prepare(folder, words, first=0):
+    """Downloads one shard and stores syllable numbers and labels as flat arrays, from row group [first] on.
+
+    An existing vocabulary is kept, so that training can continue on another part of the shard.
+    """
     import pyarrow.parquet as pq
     folder.mkdir(parents=True, exist_ok=True)
     shard = folder / "train.parquet"
@@ -142,14 +145,17 @@ def prepare(folder, words):
         (folder / "part").rename(shard)
     groups = pq.ParquetFile(shard).num_row_groups
     with ProcessPoolExecutor() as pool:
-        frequent = Counter()
-        for counter in pool.map(count, [(shard, g) for g in np.linspace(0, groups - 1, 24).astype(int)]):
-            frequent.update(counter)
-        listed = [word for word, _ in frequent.most_common(KNOWN)]
-        (folder / "vocabulary.txt").write_text("\n".join(listed) + "\n", encoding="utf-8", newline="\n")
+        table = folder / "vocabulary.txt"
+        if not table.exists():
+            frequent = Counter()
+            for counter in pool.map(count, [(shard, g) for g in np.linspace(0, groups - 1, 24).astype(int)]):
+                frequent.update(counter)
+            listed = [word for word, _ in frequent.most_common(KNOWN)]
+            table.write_text("\n".join(listed) + "\n", encoding="utf-8", newline="\n")
+        listed = table.read_text(encoding="utf-8").split("\n")[:KNOWN]
         vocabulary = {word: i + 1 for i, word in enumerate(listed)}
         ids, labels, total, started = [], [], 0, time.time()
-        for a, b in pool.map(encode, [(shard, g, vocabulary) for g in range(groups)], chunksize=1):
+        for a, b in pool.map(encode, [(shard, g, vocabulary) for g in range(first, groups)], chunksize=1):
             ids.append(a)
             labels.append(b)
             total += len(a)
@@ -403,12 +409,13 @@ def main():
     parser.add_argument("step", choices=("prepare", "train", "export", "evaluate"))
     parser.add_argument("--folder", type=Path, default=Path("data/punctuation"))
     parser.add_argument("--words", type=float, default=500e6, help="training words to prepare")
+    parser.add_argument("--first", type=int, default=0, help="first row group to prepare")
     parser.add_argument("--minutes", type=float, default=75, help="training time")
     parser.add_argument("--reference", help="also score this Hugging Face model")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.step == "prepare":
-        prepare(args.folder, args.words)
+        prepare(args.folder, args.words, args.first)
     elif args.step == "train":
         train(args.folder, args.minutes)
     elif args.step == "export":
