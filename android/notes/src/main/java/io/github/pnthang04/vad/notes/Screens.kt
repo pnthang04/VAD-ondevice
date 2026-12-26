@@ -5,7 +5,7 @@ import android.os.Build
 import android.view.View
 import android.view.WindowInsets
 
-internal val Activity.notes: NotesApp get() = application as NotesApp
+internal val Activity.app: NotesApp get() = application as NotesApp
 
 /** Keeps content clear of the system bars and the keyboard. Older versions do this on their own. */
 internal fun Activity.fitSystemBars(root: View) {

@@ -30,7 +30,7 @@ internal class Fixture(json: String, wav: ByteArray) {
 
     /** Cuts the recording into sentences exactly as the app does while recording. */
     fun utterances(vad: SileroVad): List<FloatArray> {
-        val segmenter = UtteranceSegmenter(VadConfig.SENSITIVE, Dictation.UTTERANCES)
+        val segmenter = UtteranceSegmenter(VadConfig.SENSITIVE, Recorder.SENTENCES)
         val found = (0 until audio.size / FRAME).mapNotNull { index ->
             val frame = audio.copyOfRange(index * FRAME, (index + 1) * FRAME)
             segmenter.feed(frame, vad.process(frame))

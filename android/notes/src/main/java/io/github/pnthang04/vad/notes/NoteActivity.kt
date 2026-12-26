@@ -1,27 +1,38 @@
 package io.github.pnthang04.vad.notes
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
+import android.os.Handler
+import android.os.Looper
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
-import android.view.WindowManager
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ListView
 import android.widget.TextView
+import android.widget.Toast
 
-/** One note: editable text that grows by a line for every sentence spoken. */
-internal class NoteActivity : Activity(), Dictation.Screen {
-    private val dictation get() = notes.dictation
+/** One recording: its sentences, each of which can be played and corrected. */
+internal class NoteActivity : Activity(), NotesApp.Screen {
     private var id = 0L
-    private lateinit var text: EditText
+    private lateinit var list: ListView
     private lateinit var status: TextView
-    private lateinit var record: Button
+    private lateinit var action: Button
+    private val adapter = SentenceAdapter()
+    private val ticks = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() {
+            showStatus()
+            adapter.highlight()
+            ticks.postDelayed(this, 250)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,79 +41,96 @@ internal class NoteActivity : Activity(), Dictation.Screen {
         fitSystemBars(findViewById(R.id.root))
         setActionBar(findViewById(R.id.toolbar))
         actionBar?.setDisplayHomeAsUpEnabled(true)
-        text = findViewById(R.id.text)
+        list = findViewById(R.id.list)
         status = findViewById(R.id.status)
-        record = findViewById(R.id.record)
-        record.setOnClickListener { if (dictation.state == Dictation.State.IDLE) requestStart() else dictation.stop() }
-        // An empty note is not stored, so it is gone when the system restarted the app.
-        if (notes.book[id] == null) finish()
+        action = findViewById(R.id.action)
+        list.adapter = adapter
+        list.setOnItemClickListener { _, _, position, _ -> play(adapter.getItem(position)) }
+        list.setOnItemLongClickListener { _, _, position, _ -> edit(position) }
+        status.setOnClickListener { if (app.scribe.failed) app.scribe.retry() }
+        action.setOnClickListener {
+            when {
+                app.recorder.id == id -> app.recorder.stop()
+                app.player.id == id -> app.player.stop()
+                else -> app.player.play(id, app.library.sound(id), 0)
+            }
+        }
     }
 
     override fun onStart() {
         super.onStart()
-        dictation.screen = this
-        changed()
-    }
-
-    // The list starts before this screen stops, and it removes notes that are still empty by then.
-    override fun onPause() {
-        saveEdits()
-        super.onPause()
+        app.show(this)
+        ticks.post(tick)
     }
 
     override fun onStop() {
-        saveEdits()
-        if (dictation.screen === this) dictation.screen = null
-        if (!isChangingConfigurations) {
-            dictation.stop()
-            if (isFinishing) dictation.discardIfEmpty(id)
-        }
+        ticks.removeCallbacks(tick)
+        app.hide(this)
         super.onStop()
     }
 
-    // The book is the only copy that survives, so the view must not restore an older text over it.
-    override fun onRestoreInstanceState(savedInstanceState: Bundle) {
-        super.onRestoreInstanceState(savedInstanceState)
-        showText()
-    }
-
-    override fun saveEdits() = notes.book.edit(id, text.text.toString())
-
     override fun changed() {
-        showText()
-        val mine = dictation.noteId == id
-        val error = dictation.error
-        val waiting = dictation.pending
-        status.text = when {
-            mine && dictation.state == Dictation.State.SPEAKING -> getString(R.string.speaking)
-            mine && dictation.state == Dictation.State.LISTENING && waiting == 0 -> getString(R.string.listening)
-            waiting > 0 -> resources.getQuantityString(R.plurals.recognizing, waiting, waiting)
-            error != null -> getString(error.message)
-            dictation.state == Dictation.State.STOPPING -> getString(R.string.stopping)
-            else -> getString(R.string.ready)
+        // A recording that never heard anything is removed, and so is one that the user deleted.
+        val recording = app.library[id] ?: return finish()
+        actionBar?.title = recording.title.ifEmpty { getString(R.string.note) }
+        adapter.show(recording.segments)
+        val live = app.recorder.id == id
+        action.visibility = if (live || recording.hasAudio && recording.complete) View.VISIBLE else View.GONE
+        action.setText(if (live) R.string.stop else if (app.player.id == id) R.string.stop_playing else R.string.play)
+        // The microphone would hear the loudspeaker.
+        action.isEnabled = if (live) app.recorder.state != Recorder.State.STOPPING else !app.recorder.active
+        action.alpha = if (action.isEnabled) 1f else 0.6f
+        invalidateOptionsMenu()
+        showStatus()
+    }
+
+    private fun showStatus() {
+        val recording = app.library[id] ?: return
+        val recorder = app.recorder
+        val waiting = recording.waiting
+        val text = when {
+            recorder.id == id -> Transcript.time(recorder.milliseconds * RATE / 1000) + " · " + getString(when (recorder.state) {
+                Recorder.State.SPEAKING -> R.string.speaking
+                Recorder.State.INTERRUPTED -> R.string.interrupted
+                Recorder.State.STOPPING -> R.string.stopping
+                else -> R.string.listening
+            })
+            app.player.id == id -> Transcript.time(app.player.position) + " / " + Transcript.time(recording.samples)
+            waiting > 0 && app.scribe.failed -> getString(R.string.error_recognizer)
+            waiting > 0 -> resources.getQuantityString(R.plurals.waiting, waiting, waiting)
+            !recording.complete -> getString(if (app.scribe.failed) R.string.error_recognizer else R.string.reading)
+            recording.partial -> getString(if (recording.samples == 0L) R.string.error_file else R.string.error_partial)
+            recorder.problem != null && !recorder.active -> getString(checkNotNull(recorder.problem).message)
+            recording.segments.isEmpty() -> getString(R.string.no_speech)
+            recording.hasAudio -> getString(R.string.hint)
+            else -> getString(R.string.no_audio)
         }
-        val running = dictation.state == Dictation.State.LISTENING || dictation.state == Dictation.State.SPEAKING
-        record.setText(if (running) R.string.stop else R.string.record)
-        record.isEnabled = dictation.state != Dictation.State.STOPPING
-        record.alpha = if (record.isEnabled) 1f else 0.6f
-        if (running) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (status.text.toString() != text) status.text = text
+    }
+
+    private fun play(segment: Segment) {
+        val recording = app.library[id] ?: return
+        if (recording.hasAudio && recording.complete && segment.end > segment.start && !app.recorder.active) {
+            app.player.play(id, app.library.sound(id), segment.start)
         }
     }
 
-    /** Shows a new line without moving a cursor that the user placed inside the text. */
-    private fun showText() {
-        val stored = notes.book[id]?.text ?: return
-        val shown = text.text.toString()
-        if (stored == shown) return
-        val atEnd = text.selectionStart >= shown.length
-        val start = text.selectionStart
-        val end = text.selectionEnd
-        text.setText(stored)
-        if (atEnd) text.setSelection(stored.length)
-        else text.setSelection(start.coerceIn(0, stored.length), end.coerceIn(0, stored.length))
+    private fun edit(index: Int): Boolean {
+        val written = app.library[id]?.segments?.getOrNull(index)?.takeIf { it.spoken }?.text ?: return false
+        ask(R.string.edit, written) { app.library.write(id, index, it) }
+        return true
+    }
+
+    private fun ask(title: Int, text: String, done: (String) -> Unit) {
+        val view = LayoutInflater.from(this).inflate(R.layout.edit, null)
+        val input = view.findViewById<EditText>(R.id.input)
+        input.setText(text)
+        input.setSelection(text.length)
+        AlertDialog.Builder(this).setTitle(title).setView(view).setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.save) { _, _ ->
+                done(input.text.toString().trim())
+                changed()
+            }.show()
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -110,58 +138,112 @@ internal class NoteActivity : Activity(), Dictation.Screen {
         return true
     }
 
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        val recording = app.library[id] ?: return false
+        val written = recording.segments.any { !it.text.isNullOrBlank() }
+        val finished = recording.complete && recording.waiting == 0
+        menu.findItem(R.id.share).isEnabled = written
+        menu.findItem(R.id.save_text).isEnabled = written
+        menu.findItem(R.id.save_captions).isEnabled = written && recording.samples > 0
+        menu.findItem(R.id.save_sound).isEnabled = recording.hasAudio && recording.complete
+        // Sentences that are still waiting are read from the audio.
+        menu.findItem(R.id.delete_sound).isEnabled = recording.hasAudio && finished
+        return super.onPrepareOptionsMenu(menu)
+    }
+
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             android.R.id.home -> finish()
             R.id.share -> share()
-            R.id.delete -> AlertDialog.Builder(this).setMessage(R.string.delete_question)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.delete) { _, _ -> delete() }.show()
+            R.id.save_text -> save(NotesApp.Format.TEXT)
+            R.id.save_captions -> save(NotesApp.Format.CAPTIONS)
+            R.id.save_sound -> save(NotesApp.Format.SOUND)
+            R.id.rename -> ask(R.string.rename, app.library[id]?.title.orEmpty()) { app.library.rename(id, it) }
+            R.id.delete_sound -> confirm(R.string.delete_sound_question) {
+                if (app.player.id == id) app.player.stop()
+                app.library.deleteAudio(id)
+                changed()
+            }
+            R.id.delete -> confirm(R.string.delete_question) {
+                app.delete(id)
+                finish()
+            }
             else -> return super.onOptionsItemSelected(item)
         }
         return true
     }
 
+    private fun confirm(question: Int, done: () -> Unit) {
+        AlertDialog.Builder(this).setMessage(question).setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.delete) { _, _ -> done() }.show()
+    }
+
     private fun share() {
-        val content = text.text.toString()
-        if (content.isBlank()) return
-        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, content)
+        val text = app.library[id]?.let(Transcript::text).orEmpty()
+        // Android refuses to hand over about half a million characters or more.
+        if (text.length > 200_000) return save(NotesApp.Format.TEXT)
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         startActivity(Intent.createChooser(send, getString(R.string.share)))
     }
 
-    private fun delete() {
-        dictation.stop()
-        notes.book.delete(id)
-        finish()
+    private fun save(format: NotesApp.Format) {
+        val name = app.library[id]?.title.orEmpty().take(40).replace(Regex("[^\\p{L}\\p{M}\\p{N} _-]"), "").trim()
+        startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(format.type).putExtra(Intent.EXTRA_TITLE, "${name.ifEmpty { getString(R.string.note) }}.${format.extension}"),
+            SAVE_REQUEST + format.ordinal)
     }
 
-    private fun requestStart() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-            saveEdits()
-            dictation.start(id)
-        } else {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), MICROPHONE_REQUEST)
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val format = NotesApp.Format.values().getOrNull(requestCode - SAVE_REQUEST) ?: return
+        val target = data?.data
+        if (resultCode == RESULT_OK && target != null) app.save(id, format, target) { saved ->
+            Toast.makeText(app, if (saved) R.string.saved else R.string.error_save, Toast.LENGTH_LONG).show()
         }
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, results)
-        // An empty result means that the request was interrupted, not that the user refused.
-        when (results.firstOrNull()) {
-            PackageManager.PERMISSION_GRANTED -> requestStart()
-            PackageManager.PERMISSION_DENIED -> AlertDialog.Builder(this)
-                .setTitle(R.string.mic_permission_needed)
-                .setMessage(R.string.mic_permission_explanation)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.open_settings) { _, _ ->
-                    startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.fromParts("package", packageName, null)))
-                }.show()
+    private inner class SentenceAdapter : BaseAdapter() {
+        private var shown = emptyList<Segment>()
+        private var playing = -1
+
+        fun show(segments: List<Segment>) {
+            if (segments === shown) return
+            shown = segments
+            notifyDataSetChanged()
+        }
+
+        fun highlight() {
+            val position = app.player.position
+            val index = if (app.player.id == id) shown.indexOfLast { it.spoken && it.start <= position && it.end > it.start } else -1
+            if (index == playing) return
+            playing = index
+            notifyDataSetChanged()
+            if (index >= 0 && index !in list.firstVisiblePosition..list.lastVisiblePosition) list.smoothScrollToPosition(index)
+        }
+
+        override fun getCount() = shown.size
+        override fun getItem(position: Int) = shown[position]
+        override fun getItemId(position: Int) = position.toLong()
+
+        override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+            val view = convertView ?: LayoutInflater.from(parent.context).inflate(R.layout.sentence_row, parent, false)
+            val segment = shown[position]
+            val time = view.findViewById<TextView>(R.id.time)
+            val text = view.findViewById<TextView>(R.id.text)
+            time.visibility = if (segment.end > segment.start || !segment.spoken) View.VISIBLE else View.GONE
+            time.text = Transcript.time(segment.start)
+            text.text = when {
+                !segment.spoken -> getString(R.string.gap, Transcript.time(segment.missingMs * RATE / 1000))
+                segment.text == null -> getString(R.string.writing)
+                else -> segment.text.ifEmpty { getString(R.string.nothing_recognized) }
+            }
+            text.setTextColor(getColor(if (segment.spoken && !segment.text.isNullOrEmpty()) R.color.ink else R.color.muted))
+            view.setBackgroundColor(getColor(if (position == playing) R.color.playing else android.R.color.transparent))
+            return view
         }
     }
 
     companion object {
         const val ID = "note"
-        private const val MICROPHONE_REQUEST = 1
+        private const val SAVE_REQUEST = 10
     }
 }

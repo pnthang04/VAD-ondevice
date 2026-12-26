@@ -1,23 +1,32 @@
 package io.github.pnthang04.vad.notes
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityService
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
+import android.media.MediaFormat
+import android.media.MediaMuxer
+import android.net.Uri
+import android.os.Build
 import android.os.Debug
 import android.os.SystemClock
 import android.util.Log
-import android.widget.Button
-import android.widget.EditText
+import android.view.View
 import android.widget.ListView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import io.github.pnthang04.vad.SileroVad
 import java.io.File
+import java.nio.ByteOrder
+import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -27,13 +36,15 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class NotesInstrumentedTest {
-    @get:Rule val permission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.RECORD_AUDIO)
+    @get:Rule val permission: GrantPermissionRule = GrantPermissionRule.grant(*listOfNotNull(
+        Manifest.permission.RECORD_AUDIO,
+        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null).toTypedArray())
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app get() = instrumentation.targetContext.applicationContext as NotesApp
 
     @Before
     @After
-    fun clean() = onMain { app.book.all().forEach { app.book.delete(it.id) } }
+    fun clean() = onMain { app.library.all().forEach { app.delete(it.id) } }
 
     @Test
     fun recordingIsWrittenDownOnTheDevice() {
@@ -70,63 +81,141 @@ class NotesInstrumentedTest {
     }
 
     @Test
-    fun typedTextIsSavedListedAndDeletedWithTheNote() {
+    fun aCompressedFileIsOpenedWrittenDownPlayedAndSaved() {
+        val assets = instrumentation.context.assets
+        val fixture = Fixture(assets.open("expected.json").bufferedReader().use { it.readText() },
+            assets.open("speech.wav").use { it.readBytes() })
+        val file = File(app.cacheDir, "Bài giảng.m4a")
+        encode(fixture.audio, file)
         val list = launch(NotesActivity::class.java)
-        val id = onMain { app.book.create().id }
-        val note = launch(NoteActivity::class.java, id)
-        onMain { note.findViewById<EditText>(R.id.text).setText("Mua sữa") }
-        close(note)
-        waitFor("the note in the list") { onMain { list.findViewById<ListView>(R.id.list).count == 1 } }
-        assertEquals("Mua sữa", onMain { app.book[id]?.text })
+        val start = SystemClock.elapsedRealtime()
+        var opened: Long? = null
+        onMain { app.open(Uri.fromFile(file)) { opened = it } }
+        waitFor("the file to open") { onMain { opened != null } }
+        val id = checkNotNull(opened)
+        waitFor("the text", 180_000) { onMain { app.library[id]!!.let { it.complete && it.waiting == 0 } } }
+        val taken = SystemClock.elapsedRealtime() - start
+        val recording = onMain { app.library[id]!! }
+        assertEquals("Bài giảng", recording.title)
+        assertFalse(recording.partial)
+        assertTrue("Length ${recording.samples} of ${fixture.audio.size}",
+            abs(recording.samples - fixture.audio.size) < RATE / 4)
+        val rate = wordErrorRate(fixture.words, words(recording.segments.joinToString(" ") { it.text.orEmpty() }))
+        Log.i("VoiceNotes", "NOTES_BENCHMARK file wer=$rate totalMs=$taken audioMs=${recording.samples / 16}")
+        assertTrue("Word error rate $rate", rate <= 0.2)
+
+        val saved = File(app.cacheDir, "saved.srt")
+        var done: Boolean? = null
+        onMain { app.save(id, NotesApp.Format.CAPTIONS, Uri.fromFile(saved)) { done = it } }
+        waitFor("the captions") { onMain { done != null } }
+        assertEquals(true, done)
+        assertTrue(saved.readText().startsWith("1\n00:00:"))
+
+        val from = recording.segments[1].start
+        onMain { app.player.play(id, app.library.sound(id), from) }
+        waitFor("the audio to play") { onMain { app.player.position > from + RATE / 4 } }
+        onMain { app.player.stop() }
         close(list)
     }
 
     @Test
-    fun recordingStartsStopsAndContinuesThroughRecreation() {
-        val id = onMain { app.book.create().id }
-        val note = launch(NoteActivity::class.java, id)
-        onMain { note.findViewById<EditText>(R.id.text).setText("Đã gõ") }
-        onMain { note.findViewById<Button>(R.id.record).performClick() }
-        waitFor("the microphone") { onMain { app.dictation.state != Dictation.State.IDLE } }
+    fun recordingContinuesWhileTheAppIsHidden() {
+        val list = launch(NotesActivity::class.java)
+        onMain { list.findViewById<View>(R.id.record).performClick() }
+        waitFor("the microphone") {
+            assertNull(onMain { app.recorder.problem })
+            onMain { app.recorder.state == Recorder.State.LISTENING || app.recorder.state == Recorder.State.SPEAKING }
+        }
+        val id = checkNotNull(onMain { app.recorder.id })
+        waitFor("the service") { onMain { app.service != null } }
+        instrumentation.uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
+        SystemClock.sleep(2_000)
+        val before = onMain { app.recorder.milliseconds }
+        SystemClock.sleep(3_000)
+        val after = onMain { app.recorder.milliseconds }
+        assertTrue("Recorded $before ms, then $after ms", after - before > 2_000)
 
-        val monitor = instrumentation.addMonitor(NoteActivity::class.java.name, null, false)
-        onMain { note.recreate() }
-        // Some versions resume the old instance once more before they replace it.
-        waitFor("the new screen") { monitor.lastActivity.let { it != null && it !== note } }
-        val recreated = monitor.lastActivity
-        instrumentation.waitForIdleSync()
-        assertEquals(id, onMain { app.dictation.noteId })
-        assertNull(onMain { app.dictation.error })
-        assertTrue(onMain { recreated.findViewById<EditText>(R.id.text).text.startsWith("Đã gõ") })
-
-        close(recreated)
-        waitFor("the microphone to close") { onMain { app.dictation.state == Dictation.State.IDLE } }
-    }
-
-    @Test
-    fun anEmptyNoteLeavesNothingBehind() {
-        val id = onMain { app.book.create().id }
-        close(launch(NoteActivity::class.java, id))
-        waitFor("the empty note to go") { onMain { app.book[id] == null } }
+        onMain { app.recorder.stop() }
+        waitFor("the recording to end") { onMain { !app.recorder.active && app.library[id]?.waiting == 0 } }
+        assertTrue(onMain { app.library[id]!!.samples } >= after * RATE / 1000)
+        waitFor("the service to end") { onMain { app.service == null } }
     }
 
     /** CI keeps the pictures so that the layout can be reviewed. */
     @Test
     fun screensShowTheirContent() {
-        onMain {
-            for (text in listOf("Mua sữa và bánh mì", "Ý tưởng cho buổi thuyết trình\nMở đầu bằng một câu chuyện",
-                "Họp nhóm lúc chín giờ sáng thứ hai\nNhớ mang theo bản kế hoạch\nHỏi lại chị Lan về ngân sách")) {
-                app.book.edit(app.book.create().id, text)
-            }
+        val id = onMain {
+            write("Mua sữa và bánh mì")
+            write("Ý tưởng cho buổi thuyết trình", "Mở đầu bằng một câu chuyện")
+            write("Họp nhóm lúc chín giờ sáng thứ hai", "Nhớ mang theo bản kế hoạch và danh sách những việc " +
+                "còn lại của tháng này", "Hỏi lại chị Lan về ngân sách")
         }
         val list = launch(NotesActivity::class.java)
         picture("list")
         assertEquals(3, onMain { list.findViewById<ListView>(R.id.list).childCount })
-        val note = launch(NoteActivity::class.java, onMain { app.book.all().first().id })
+        val note = launch(NoteActivity::class.java, id)
         picture("note")
-        assertTrue(onMain { note.findViewById<Button>(R.id.record).let { it.isShown && it.isEnabled } })
-        close(note)
+        val sentences = onMain { note.findViewById<ListView>(R.id.list) }
+        assertEquals(3, onMain { sentences.childCount })
+        assertTrue(onMain { note.findViewById<View>(R.id.action).let { it.isShown && it.isEnabled } })
+
+        onMain { app.delete(id) }
+        waitFor("the screen of a deleted recording to close") { note.isDestroyed }
+        waitFor("the list to change") { onMain { list.findViewById<ListView>(R.id.list).count == 2 } }
         close(list)
+    }
+
+    /** A finished recording of silence with these sentences. */
+    private fun write(vararg sentences: String): Long {
+        val id = app.library.create().id
+        val encoder = Adpcm.Encoder()
+        repeat(sentences.size * 125) { app.library.append(id, encoder.encode(FloatArray(Adpcm.SAMPLES))) }
+        sentences.forEachIndexed { index, text ->
+            app.library.addSentence(id, index * 4L * RATE, index * 4L * RATE + 3 * RATE)
+            app.library.write(id, index, text)
+        }
+        app.library.complete(id, sentences.size * 4L * RATE)
+        return id
+    }
+
+    /** Writes AAC audio in an MP4 file, the format of most phone recorders. */
+    private fun encode(audio: FloatArray, file: File) {
+        val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, 1).apply {
+            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+            setInteger(MediaFormat.KEY_BIT_RATE, 64_000)
+        }
+        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+        codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        codec.start()
+        val muxer = MediaMuxer(file.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        val info = MediaCodec.BufferInfo()
+        var at = 0
+        var track = -1
+        while (true) {
+            val input = if (at <= audio.size) codec.dequeueInputBuffer(10_000) else -1
+            if (input >= 0) {
+                val buffer = codec.getInputBuffer(input)!!.order(ByteOrder.nativeOrder())
+                val count = minOf(buffer.remaining() / 2, audio.size - at)
+                for (i in 0 until count) buffer.putShort((audio[at + i] * 32767).toInt().toShort())
+                codec.queueInputBuffer(input, 0, count * 2, at * 1_000_000L / RATE,
+                    if (count == 0) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
+                at += if (count == 0) 1 else count
+            }
+            val output = codec.dequeueOutputBuffer(info, 10_000)
+            if (output == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                track = muxer.addTrack(codec.outputFormat)
+                muxer.start()
+            }
+            if (output < 0) continue
+            if (info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
+                muxer.writeSampleData(track, codec.getOutputBuffer(output)!!, info)
+            }
+            codec.releaseOutputBuffer(output, false)
+            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+        }
+        muxer.stop()
+        muxer.release()
+        codec.release()
     }
 
     private fun picture(name: String) {
@@ -147,8 +236,8 @@ class NotesInstrumentedTest {
         waitFor("the screen to close") { activity.isDestroyed }
     }
 
-    private fun waitFor(what: String, condition: () -> Boolean) {
-        val deadline = SystemClock.elapsedRealtime() + TIMEOUT
+    private fun waitFor(what: String, timeout: Long = TIMEOUT, condition: () -> Boolean) {
+        val deadline = SystemClock.elapsedRealtime() + timeout
         while (!condition()) {
             check(SystemClock.elapsedRealtime() < deadline) { "Timed out waiting for $what" }
             SystemClock.sleep(20)

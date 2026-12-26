@@ -11,4 +11,5 @@
     <color name="accent">#9BE3C6</color>
     <color name="on_accent">#113A31</color>
     <color name="line">#37514A</color>
+    <color name="playing">#1F3F36</color>
 </resources>
