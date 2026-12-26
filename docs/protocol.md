@@ -114,3 +114,20 @@ Cách đọc kết quả:
 - 24/12/2026, trước khi chạy test: khóa ứng viên. Điều kiện 5 ghi lại theo số byte vì tệp Silero đang dùng nặng 1.250.150 byte, tức 1,25 MB khi làm tròn.
 - 24/12/2026: lượt chạy test đầu tiên ([51522196629](https://github.com/pnthang04/VAD-ondevice/actions/runs/51522196629)) dừng ở bước tải video, trước mọi bước chấm điểm, nên chưa có kết quả nào. Thêm thử lại khi tải rồi chạy lại với đúng ứng viên và ngưỡng đã khóa.
 - 24/12/2026: chạy tập test một lần, ứng viên không đạt điều kiện 1. Giữ Silero. Workflow chấm điểm chuyển sang chỉ chạy bằng tay.
+
+## Model dấu câu và viết hoa
+
+Khóa ngày 27/12/2026, trước khi huấn luyện. Model đọc chữ thường không dấu câu và gán cho mỗi tiếng một dấu (không, phẩy, chấm, hỏi) và một kiểu chữ (thường, hoa đầu, hoa hết). Mã: [`reference/punctuation.py`](../reference/punctuation.py).
+
+- **Mốc so sánh:** [`multilingual-punctuation-truecase-small`](https://huggingface.co/Horizon-Labs/multilingual-punctuation-truecase-small), 140 triệu tham số, 268 MB. Nó đọc đúng những tiếng như model của dự án.
+- **Dữ liệu huấn luyện:** FineWeb-2 tiếng Việt, phần `train`. Chọn cấu hình chỉ dựa trên 2 triệu tiếng cuối phần này.
+- **Dữ liệu test, chấm một lần:** 1.500 đoạn từ phần `test` của FineWeb-2, và các bài FLORES-200 `devtest` tiếng Việt.
+- **Cách chấm:** micro-F1 trên phẩy, chấm, hỏi; micro-F1 trên chữ hoa. `!` và `…` tính là chấm. Vị trí có `:`, `;` hoặc gạch ngang không tính cho cả hai model.
+
+Đạt khi có đủ:
+
+1. Trên từng tập test, F1 dấu câu và F1 chữ hoa đều không kém mốc quá **0,05**.
+2. File ONNX dưới **20 MB**.
+3. Xử lý 128 tiếng dưới **50 ms** trên một luồng CPU máy tính.
+
+Không đạt thì app giữ chữ không dấu câu, và kết quả vẫn được ghi lại.
