@@ -20,7 +20,7 @@ internal class Player(context: Context, private val main: Executor, private val 
     private var run: Run? = null
 
     /** The recording being played, or null. */
-    val id: Long? get() = run?.id
+    val id: Long? get() = run?.recording
 
     /** The sample that is audible now. */
     val position: Long get() = run?.position ?: 0
@@ -54,7 +54,7 @@ internal class Player(context: Context, private val main: Executor, private val 
         focus = null
     }
 
-    private inner class Run(val id: Long, private val sound: File, private val from: Long) : Thread("Player") {
+    private inner class Run(val recording: Long, private val sound: File, private val from: Long) : Thread("Player") {
         @Volatile var wanted = true
         @Volatile var position = from
             private set

@@ -70,8 +70,9 @@ class SoundTest {
                 finish()
             }
             assertTrue("$rate Hz gives ${heard.size} samples", heard.size in RATE..RATE + 2 * Adpcm.SAMPLES)
-            val crossings = (1 until RATE).count { heard[it - 1] < 0 && heard[it] >= 0 }
-            assertTrue("$rate Hz, $channels channels: $crossings periods", abs(crossings - 500) <= 3)
+            // The filter ripples around zero before the tone reaches its middle, so look at a later part.
+            val crossings = (1_600 until 14_400).count { heard[it - 1] < 0 && heard[it] >= 0 }
+            assertTrue("$rate Hz, $channels channels: $crossings periods", abs(crossings - 400) <= 1)
             val peak = heard.subList(2_000, 14_000).max()
             assertTrue("$rate Hz, $channels channels: peak $peak", peak in 0.3f..0.4f)
         }
