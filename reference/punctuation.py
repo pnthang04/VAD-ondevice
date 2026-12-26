@@ -26,6 +26,7 @@ IGNORED = 4                 # a mark that is not predicted, such as a colon: the
 MARK_OF = {",": 1, ";": IGNORED, ":": IGNORED, ".": 2, "!": 2, "…": 2, "?": 3, "-": IGNORED, "–": IGNORED}
 KNOWN, BUCKETS = 16000, 1024    # frequent syllables, and shared slots for everything else
 LENGTH = 128
+EDGE_ID = 0                 # stands before the first and after the last word of a text
 SEED = 20261227
 
 DIGITS = "không một hai ba bốn năm sáu bảy tám chín".split()
@@ -123,12 +124,14 @@ def bucket(word):
 
 def encode(job):
     path, group, vocabulary = job
-    ids, labels = [], []
+    ids, labels = [EDGE_ID], [IGNORED * 3]
     for words in paragraphs(path, group):
         for word, mark, case in words:
             k = key(word)
             ids.append(vocabulary.get(k) or bucket(k))
             labels.append(mark * 3 + case)
+        ids.append(EDGE_ID)
+        labels.append(IGNORED * 3)
     return np.array(ids, np.uint16), np.array(labels, np.uint8)
 
 
@@ -181,13 +184,13 @@ def network(width=256, layers=6, heads=4):
             self.wide, self.narrow = nn.Linear(width, 4 * width), nn.Linear(4 * width, width)
             self.drop = nn.Dropout(.1)
 
-        def forward(self, x):
+        def forward(self, x, real):
             batch, length, _ = x.shape
             q, k, v = self.query(self.first(x)).view(batch, length, 3, heads, width // heads).permute(2, 0, 3, 1, 4)
             if torch.onnx.is_in_onnx_export():
                 attended = torch.softmax(q @ k.transpose(-1, -2) / (width // heads) ** .5, -1) @ v
             else:
-                attended = nn.functional.scaled_dot_product_attention(q, k, v)
+                attended = nn.functional.scaled_dot_product_attention(q, k, v, attn_mask=real)
             x = x + self.drop(self.output(attended.transpose(1, 2).reshape(batch, length, width)))
             return x + self.drop(self.narrow(nn.functional.gelu(self.wide(self.second(x)))))
 
@@ -200,10 +203,10 @@ def network(width=256, layers=6, heads=4):
             nn.init.normal_(self.words.weight, std=.02)
             nn.init.normal_(self.places.weight, std=.02)
 
-        def forward(self, ids):
+        def forward(self, ids, real=None):
             x = self.words(ids) + self.places(torch.arange(ids.shape[1], device=ids.device))
             for block in self.blocks:
-                x = block(x)
+                x = block(x, real)
             x = self.norm(x)
             return self.mark(x), self.case(x)
 
@@ -217,8 +220,11 @@ def scores(truth, guess, classes):
     return 2 * hit / max(given + wanted, 1)
 
 
-def train(folder, minutes, batch=384, peak=1.5e-3):
-    """Trains for a fixed time. The state is saved every two minutes, and a second call continues from it."""
+def train(folder, minutes, batch=384, peak=1.5e-3, start=None):
+    """Trains for a fixed time, from the weights in [start] if given.
+
+    The state is saved every two minutes, and a second call continues from it.
+    """
     import torch
     torch.manual_seed(SEED)
     ids, labels = np.load(folder / "ids.npy", mmap_mode="r"), np.load(folder / "labels.npy", mmap_mode="r")
@@ -236,22 +242,33 @@ def train(folder, minutes, batch=384, peak=1.5e-3):
         rows = starts[:, None] + np.arange(LENGTH)
         x = torch.from_numpy(ids[rows].astype(np.int64)).cuda(non_blocking=True)
         y = torch.from_numpy(labels[rows].astype(np.int64)).cuda(non_blocking=True)
-        return x, y // 3, y % 3
+        # Half of the windows begin with a text and show nothing of the next one, as in use.
+        closed = (x == EDGE_ID).cumsum(1) - (x == EDGE_ID).long()
+        real = (closed < 2) | (x[:, :1] != EDGE_ID)
+        x = torch.where(real, x, EDGE_ID)
+        mark = torch.where(real & (x != EDGE_ID), y // 3, IGNORED)
+        case = torch.where(real & (x != EDGE_ID), y % 3, -100)
+        return x, mark, case, real[:, None, None]
+
+    edges = np.flatnonzero(ids[:-LENGTH] == EDGE_ID)
+    seen_edges, held_edges = edges[edges < len(ids) - held - LENGTH], edges[edges >= len(ids) - held]
 
     def check():
         model.eval()
         found = []
         with torch.no_grad(), torch.autocast("cuda", torch.float16):
-            for begin in np.array_split(np.arange(len(ids) - held, len(ids) - LENGTH, LENGTH)[:8000], 20):
-                x, mark, case = windows(begin)
-                a, b = model(x)
+            for begin in np.array_split(held_edges[:8000], 20):
+                x, mark, case, real = windows(begin)
+                a, b = model(x, real)
                 found.append(torch.stack([mark, a.argmax(-1), case, b.argmax(-1)]).flatten(1).cpu().numpy())
         model.train()
         mark, mark_guess, case, case_guess = np.concatenate(found, 1)
         seen = mark != IGNORED
-        return scores(mark[seen], mark_guess[seen], 4), scores(case, case_guess, 3)
+        return scores(mark[seen], mark_guess[seen], 4), scores(case[case >= 0], case_guess[case >= 0], 3)
 
     state, step, earlier = folder / "state.pt", 0, 0
+    if start and not state.exists():
+        model.load_state_dict(torch.load(start, map_location="cuda"))
     if state.exists():
         saved = torch.load(state, map_location="cuda")
         model.load_state_dict(saved["model"])
@@ -265,12 +282,14 @@ def train(folder, minutes, batch=384, peak=1.5e-3):
         rate = float(peak * min(1, (step + 1) / 1000) * max(.02, .5 * (1 + np.cos(np.pi * spent))))
         for group in optimizer.param_groups:
             group["lr"] = rate
-        x, mark, case = windows(rng.integers(0, len(ids) - held - LENGTH, batch))
+        begin = rng.integers(0, len(ids) - held - LENGTH, batch)
+        begin[::2] = rng.choice(seen_edges, len(begin[::2]))
+        x, mark, case, real = windows(begin)
         # The recognizer mishears some words, so the labels must not depend on every one of them.
-        noise = torch.rand(x.shape, device="cuda") < .03
+        noise = (torch.rand(x.shape, device="cuda") < .03) & (x != EDGE_ID)
         x = torch.where(noise, torch.randint(1, 1 + KNOWN + BUCKETS, x.shape, device="cuda"), x)
         with torch.autocast("cuda", torch.float16):
-            a, b = model(x)
+            a, b = model(x, real)
             loss = loss_of(a.flatten(0, 1), mark.flatten(), ignore_index=IGNORED) + loss_of(b.flatten(0, 1), case.flatten())
         scaler.scale(loss).backward()
         scaler.unscale_(optimizer)
@@ -315,7 +334,7 @@ class Punctuator:
 
     def __call__(self, words, overlap=32):
         """The mark and the case of every word. Long texts are read in overlapping windows."""
-        ids = [self.vocabulary.get(k) or bucket(k) for k in map(key, words)]
+        ids = [EDGE_ID, *(self.vocabulary.get(k) or bucket(k) for k in map(key, words)), EDGE_ID]
         marks, cases = np.zeros(len(ids), int), np.zeros(len(ids), int)
         begin = 0
         while begin < len(ids):
@@ -326,13 +345,16 @@ class Punctuator:
             if end == len(ids):
                 break
             begin = end - overlap
-        return marks, cases
+        return marks[1:-1], cases[1:-1]
 
 
-def test_texts(folder, split="test", limit=1500):
-    """Held-out paragraphs as lists of (word, mark, case): web text, and translated news and travel articles."""
+def test_texts(folder, limit=1500):
+    """Held-out paragraphs as lists of (word, mark, case): web text, and translated news and travel articles.
+
+    This is the test data of the second round. The first round used the 1,500 paragraphs before these and devtest.
+    """
     import pyarrow.parquet as pq
-    web = folder / f"{split}.parquet"
+    web = folder / "test.parquet"
     if not web.exists():
         urllib.request.urlretrieve(f"{CORPUS}/test/000_00000.parquet", web)
     archive = folder / "flores.tar.gz"
@@ -341,11 +363,11 @@ def test_texts(folder, split="test", limit=1500):
     rng, found = np.random.default_rng(SEED), []
     for group in range(pq.ParquetFile(web).num_row_groups):
         found += [words for words in paragraphs(web, group) if len(words) <= LENGTH]
-    chosen = [found[i] for i in rng.permutation(len(found))[:limit]]
+    chosen = [found[i] for i in rng.permutation(len(found))[limit:2 * limit]]
     with tarfile.open(archive) as source:
         members = {m.name.rsplit("/", 1)[-1]: m for m in source.getmembers()}
         read = lambda name: source.extractfile(members[name]).read().decode("utf-8").splitlines()
-        sentences, meta = read("vie_Latn.devtest"), read("metadata_devtest.tsv")[1:]
+        sentences, meta = read("vie_Latn.dev"), read("metadata_dev.tsv")[1:]
     articles = {}
     for sentence, row in zip(sentences, meta):
         words = tokens(unicodedata.normalize("NFC", sentence))
@@ -411,13 +433,15 @@ def main():
     parser.add_argument("--words", type=float, default=500e6, help="training words to prepare")
     parser.add_argument("--first", type=int, default=0, help="first row group to prepare")
     parser.add_argument("--minutes", type=float, default=75, help="training time")
+    parser.add_argument("--peak", type=float, default=1.5e-3, help="highest learning rate")
+    parser.add_argument("--start", type=Path, help="weights to begin the training with")
     parser.add_argument("--reference", help="also score this Hugging Face model")
     parser.add_argument("--output", type=Path)
     args = parser.parse_args()
     if args.step == "prepare":
         prepare(args.folder, args.words, args.first)
     elif args.step == "train":
-        train(args.folder, args.minutes)
+        train(args.folder, args.minutes, peak=args.peak, start=args.start)
     elif args.step == "export":
         export(args.folder)
     else:
