@@ -15,6 +15,8 @@ Rà nhãn và đo lại ngày 24/12/2026 cho thấy Silero gần như không bá
 
 **Vòng 1, đã xong: không đạt.** [Tinh chỉnh Silero](../reference/finetune.py) theo cách model gốc nghe bản sạch để làm đáp án. Trên 80 video test, bỏ sót khó giảm 24,0% trong khi điều kiện khóa trước là 30%. [Kết quả](protocol.md#kết-quả-trên-tập-test). Sản phẩm giữ nguyên Silero.
 
+**Lọc ồn, đã thử: không đạt.** [Kết quả](benchmarks.md#có-nên-lọc-ồn-trước-khi-nhận-dạng): lọc trước khi nhận dạng làm sai nhiều hơn, chỉ lọc cho VAD giảm được nhiều nhất 8% số từ sai so với điều kiện 10%.
+
 **Tác dụng với nhận dạng tiếng Việt, đã đo.** [Kết quả](benchmarks.md#tác-dụng-với-nhận-dạng-tiếng-việt): cấu hình `SENSITIVE` có sẵn cho WER ngang bản tinh chỉnh khi có nhạc, và phần lớn lỗi khi nền to đến từ bộ nhận dạng. Vì vậy **không mở vòng 2 huấn luyện** cho đến khi dữ liệu điện thoại thật cho thấy cần.
 
 Việc tiếp theo:

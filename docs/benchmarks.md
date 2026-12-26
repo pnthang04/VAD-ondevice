@@ -129,6 +129,27 @@ Giới hạn: câu đọc chứ không phải hội thoại, nền trộn bằng
 python reference/asr_impact.py --split test
 ```
 
+### Có nên lọc ồn trước khi nhận dạng?
+
+Không, với cách đã thử. Điều kiện đặt trước khi đo là số từ sai trong nền ồn giảm ít nhất 10% và giọng sạch không kém đi quá 0,5 điểm. Không cách nào đạt. Phép thử dùng GTCRN, một model lọc ồn 0,5 MB, trên 43 bản ghi dev (3.698 từ) với cấu hình `SENSITIVE`:
+
+| Nền | Không lọc | Lọc cho nhận dạng | Lọc cho cả hai | Chỉ lọc cho VAD |
+|---|---:|---:|---:|---:|
+| Giọng sạch | 6,5% | 8,2% | 8,0% | 6,5% |
+| Tiếng ồn, 5 dB | 25,7% | 29,7% | 29,0% | 25,4% |
+| Tiếng ồn, 0 dB | 30,5% | 35,0% | 34,0% | 29,7% |
+| Nhạc, 5 dB | 36,6% | 39,7% | 39,3% | 35,4% |
+| Nhạc, 0 dB | 45,3% | 48,5% | 48,2% | 41,6% |
+
+- **Lọc trước khi nhận dạng làm sai nhiều hơn ở mọi điều kiện**, vì bộ lọc làm méo cả giọng nói.
+- **Chỉ lọc cho VAD có ích khi có nhạc**, nhưng mức giảm cao nhất là 8%, còn bộ lọc chiếm thêm khoảng 16% thời gian thực của một nhân CPU máy tính.
+
+WER ở đây chỉ so được giữa các cột, vì tập dev khác tập test của bảng trên.
+
+```sh
+python reference/filter_trial.py
+```
+
 ## Tiếng nói bị mất trong câu trả ra
 
 `UtteranceSegmenter` thêm 256 ms trước và 192 ms sau câu, và chỉ kết thúc câu sau 1.280 ms im lặng. Bảng dưới là tỷ lệ tiếng nói có nhãn **không** nằm trong câu nào:
