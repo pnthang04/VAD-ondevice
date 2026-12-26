@@ -331,15 +331,20 @@ class RealtimeVadInstrumentedTest {
         val context = contextWithPermission()
         val received = mutableListOf<Utterance>()
         val total = AtomicInteger()
+        val heard = AtomicInteger()
         val enough = CountDownLatch(10)
         val stopped = CountDownLatch(1)
         val error = AtomicReference<Throwable?>()
-        val listener = object : VadFrameListener, VadUtteranceListener {
+        val listener = object : VadFrameListener, VadUtteranceListener, VadAudioListener {
             override val utteranceConfig = UtteranceConfig(preRollMs = 0)
             override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long) = Unit
             override fun onFrame(probability: Float, event: VadEvent?, processingTimeNanos: Long, validSamples: Int) {
                 total.addAndGet(validSamples)
                 enough.countDown()
+            }
+            override fun onAudio(frame: FloatArray, validSamples: Int) {
+                check(frame.size == 512 && heard.get() == total.get()) { "Audio must arrive before its probability" }
+                heard.addAndGet(validSamples)
             }
             override fun onUtterance(utterance: Utterance) {
                 check(stopped.count == 1L)
@@ -363,6 +368,7 @@ class RealtimeVadInstrumentedTest {
         assertEquals(UtteranceEnd.STREAM_END, utterance.end)
         assertEquals(0L, utterance.startSample)
         assertEquals(total.get(), utterance.samples.size)
+        assertEquals(total.get(), heard.get())
     }
 
     @Test fun silencedOrUnverifiedStartupNeverPublishesFrames() {

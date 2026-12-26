@@ -4,15 +4,20 @@ import kotlin.math.abs
 
 private const val OUTPUT_RATE = 16000
 
-/** Converts PCM16 to 16 kHz frames, preserving sample timing across reads.
+/**
+ * Converts mono PCM16 of any rate from 16 kHz up to the 16 kHz frames that [SileroVad] reads,
+ * preserving sample timing across calls. Use it to analyze audio that does not come from [RealtimeVad].
  * Instances are stream-confined; call accept/finish serially from one thread.
+ * @param sourceRate Sample rate of the input, at least 16000.
+ * @param onFrame Receives 512 samples in [-1, 1] and how many of them come before zero padding.
+ * The array is reused, so copy what you keep.
  */
-internal class PcmFrameAssembler(
+public class PcmFrameAssembler(
     private val sourceRate: Int,
     private val onFrame: (FloatArray, Int) -> Unit,
 ) {
     init {
-        require(sourceRate >= OUTPUT_RATE)
+        require(sourceRate >= OUTPUT_RATE) { "Source rate must be at least $OUTPUT_RATE" }
     }
 
     private val frame = FloatArray(512)
@@ -20,7 +25,8 @@ internal class PcmFrameAssembler(
     private var remaining = sourceRate
     private val fir = if (sourceRate == OUTPUT_RATE) null else PolyphaseFir(sourceRate)
 
-    fun accept(samples: ShortArray, count: Int) {
+    /** Adds the first [count] samples and emits every frame that they complete. */
+    public fun accept(samples: ShortArray, count: Int): Unit {
         require(count in 0..samples.size)
         val filter = fir
         if (filter == null) {
@@ -52,8 +58,8 @@ internal class PcmFrameAssembler(
         }
     }
 
-    /** Complete a partial output period with zeros, then pad the final frame. */
-    fun finish() {
+    /** Completes a partial output period with zeros, then pads the final frame. The instance can then be reused. */
+    public fun finish(): Unit {
         val filter = fir
         if (filter != null) {
             if (remaining != sourceRate) {

@@ -80,9 +80,20 @@ public interface VadUtteranceListener : VadListener {
     public fun onUtterance(utterance: Utterance): Unit
 }
 
+/** Optional listener for hosts that keep the recording. Can be combined with the other listeners. */
+public interface VadAudioListener : VadListener {
+    /**
+     * On the inference thread, before [onFrame] for the same frame.
+     * @param frame 512 mono 16 kHz samples in [-1, 1]. The array is reused, so copy what you keep.
+     * @param validSamples Samples before zero padding, in 1..512. Only the last frame can be partial.
+     */
+    public fun onAudio(frame: FloatArray, validSamples: Int): Unit
+}
+
 /**
  * Foreground microphone VAD. The host grants RECORD_AUDIO and manages its own lifecycle
- * and playback audio focus. Each successful [start] creates an independent stream.
+ * and playback audio focus. To capture with the screen off, run it from a microphone foreground service.
+ * Each successful [start] creates an independent stream.
  * Lifecycle methods are thread-safe and can be called from callbacks.
  */
 public class RealtimeVad private constructor(
@@ -345,6 +356,7 @@ public class RealtimeVad private constructor(
                             val utterance = utterances?.feed(frame, probability, validSamples)
                             run.publishFrame {
                                 hostCallback {
+                                    if (listener is VadAudioListener) listener.onAudio(frame, validSamples)
                                     if (listener is VadFrameListener) {
                                         listener.onFrame(probability, event, elapsed, validSamples)
                                     } else {
