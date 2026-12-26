@@ -212,9 +212,9 @@ def scores(truth, guess, classes):
 
 
 def train(folder, minutes, batch=384, peak=1.5e-3):
+    """Trains for a fixed time. The state is saved every two minutes, and a second call continues from it."""
     import torch
     torch.manual_seed(SEED)
-    rng = np.random.default_rng(SEED)
     ids, labels = np.load(folder / "ids.npy", mmap_mode="r"), np.load(folder / "labels.npy", mmap_mode="r")
     held = 2_000_000    # the end of the shard selects nothing but shows progress
     model = network().cuda()
@@ -245,7 +245,16 @@ def train(folder, minutes, batch=384, peak=1.5e-3):
         seen = mark != IGNORED
         return scores(mark[seen], mark_guess[seen], 4), scores(case, case_guess, 3)
 
-    started, step, last = time.time(), 0, 0
+    state, step, earlier = folder / "state.pt", 0, 0
+    if state.exists():
+        saved = torch.load(state, map_location="cuda")
+        model.load_state_dict(saved["model"])
+        optimizer.load_state_dict(saved["optimizer"])
+        scaler.load_state_dict(saved["scaler"])
+        step, earlier = saved["step"], saved["seconds"]
+        print(f"continuing after step {step}, {earlier / 60:.0f} min", flush=True)
+    rng = np.random.default_rng([SEED, step])
+    started, last = time.time() - earlier, 0
     while (spent := (time.time() - started) / 60 / minutes) < 1:
         rate = peak * min(1, (step + 1) / 1000) * max(.02, .5 * (1 + np.cos(np.pi * spent)))
         for group in optimizer.param_groups:
@@ -267,7 +276,9 @@ def train(folder, minutes, batch=384, peak=1.5e-3):
         if time.time() - last > 120:
             last = time.time()
             print(f"{spent * minutes:.0f} min step {step} loss {loss.item():.4f} dev mark/case F1 %.4f %.4f" % check(), flush=True)
-            torch.save(model.state_dict(), folder / "model.pt")
+            torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(), "scaler": scaler.state_dict(),
+                        "step": step, "seconds": time.time() - started}, folder / "part.pt")
+            (folder / "part.pt").replace(state)
     torch.save(model.state_dict(), folder / "model.pt")
     print("done step %d dev mark/case F1 %.4f %.4f" % (step, *check()), flush=True)
 
