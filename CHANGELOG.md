@@ -8,6 +8,7 @@ Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung g
 
 - App ghi chú ghi được khi tắt màn hình, giữ âm thanh với mốc giờ từng câu, nghe lại và sửa từng câu.
 - App ghi chú mở được tệp âm thanh và video, tìm kiếm, và xuất TXT, SRT, WAV.
+- App ghi chú viết số bằng chữ số: "hai mươi lăm phần trăm" thành "25%".
 - SDK: `VadAudioListener` giao cho host đúng âm thanh mà model nhận; `PcmFrameAssembler` công khai để phân tích âm thanh không đến từ mic.
 
 ### Thay đổi
