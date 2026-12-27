@@ -32,8 +32,7 @@ class PunctuatorTest {
     @Test
     fun numbersAreWrittenAfterTheMarks() = Editor(open()).use { editor ->
         val text = editor.edit(listOf("lớp em có hai mươi lăm bạn", "bạn nào cũng thích học toán")).joinToString(" ")
-        assertTrue(text, text.startsWith("Lớp em có 25 bạn"))
-        assertTrue(text, text.endsWith("học toán."))
+        assertEquals("Lớp em có 25 bạn, bạn nào cũng thích học Toán.", text)
     }
 
     @Test
