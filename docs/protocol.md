@@ -152,3 +152,20 @@ Khóa ngày 27/12/2026, trước khi huấn luyện tiếp. Thay đổi duy nh�
 - **Mốc so sánh, cách chấm và ba điều kiện đạt:** giữ nguyên.
 - **Dữ liệu test mới, chấm một lần:** 1.500 đoạn khác của phần `test` FineWeb-2, và phần `dev` của FLORES-200. Cả hai chưa được model nào của dự án đọc.
 - Nếu trượt thì dừng hướng này, không có vòng 3 trên cùng loại dữ liệu.
+
+### Kết quả vòng 2: đạt
+
+Chấm một lần ngày 27/12/2026. Model 9,4 MB, 128 tiếng mất 14,9 ms trên một luồng CPU. Các đoạn test không trùng đoạn nào của vòng 1.
+
+| Tập test | Model nhỏ: dấu câu / chữ hoa | Mốc: dấu câu / chữ hoa | Chênh |
+|---|---:|---:|---:|
+| FineWeb-2 | 0,763 / 0,857 | 0,717 / 0,815 | +0,045 / +0,042 |
+| FLORES-200 | 0,762 / 0,869 | 0,782 / 0,876 | −0,020 / −0,007 |
+
+Cả ba điều kiện đều đạt, nên model được đưa vào app ghi chú: [`models/punctuation`](../models/punctuation).
+
+**Đọc kết quả này cho đúng:**
+
+- Model nhỏ hơn mốc trên FineWeb-2 một phần vì nó học từ chính nguồn đó. FLORES-200 là phép so công bằng hơn, và ở đó nó kém mốc một chút.
+- Đây là vòng thứ hai, vòng 1 đã trượt. Hai vòng dùng dữ liệu test khác nhau.
+- Tập test là chữ viết đúng. Trên chữ do bộ nhận dạng nghe từ 38 bản ghi giọng đọc của tập phát triển, F1 dấu câu là 0,73 và F1 chữ hoa là 0,78. Số này chỉ để tham khảo.

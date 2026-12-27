@@ -205,3 +205,12 @@ Các manifest, audio, model ONNX và `results.json` lưu tại `data/smart-turn/
 Manifest gộp 60 trang, sắp theo tên file rồi tuần tự hóa JSON với `sort_keys=True, separators=(',', ':')`, SHA-256 `4e40da4899fd294af001d02d064663753807084fbf688cf8599145542f1720b8`. Dev Pipecat gồm 30 complete/26 incomplete; test gồm 71 complete/64 incomplete. FLEURS dev 30+30, test 60+60.
 
 Nguồn khảo sát cho đợt gán nhãn hội thoại (chưa tải): [DataHive Vietnamese Conversations](https://huggingface.co/datasets/datahiveai/vietnamese-conversations-sample), CC BY 4.0, 8 cuộc gọi tự nhiên 3 giờ 27 phút, hai kênh riêng theo người nói, metadata tự động ở mức cuộc gọi (không có transcript hay timestamp EOT từng lượt). Có thể dùng để lấy mẫu nghe-gán nhãn thủ công khi chuẩn bị test thật. [turn-detection-vietnamese](https://huggingface.co/datasets/phucpx247/turn-detection-vietnamese) MIT chỉ có văn bản; [vi-Sommelier](https://huggingface.co/datasets/tuanamz/vi-sommelier-v0) yêu cầu đăng nhập; cả hai không dùng cho phép đo audio hiện tại.
+
+## Văn bản cho model dấu câu (27/12/2026)
+
+| Nguồn | Dùng vào việc gì | Giấy phép |
+|---|---|---|
+| [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2), `vie_Latn` | Một tệp của phần `train` để huấn luyện, hai lượt 1.500 đoạn của phần `test` để chấm | ODC-By 1.0, kèm điều khoản sử dụng của Common Crawl |
+| [FLORES-200](https://github.com/facebookresearch/flores/blob/main/flores200/README.md), `vie_Latn` | Chỉ để chấm: `devtest` ở vòng 1, `dev` ở vòng 2 | CC BY-SA 4.0 |
+
+`reference/punctuation.py` tự tải dữ liệu lên máy huấn luyện. Repo không chứa văn bản nào của hai bộ này.
