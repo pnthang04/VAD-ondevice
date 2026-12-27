@@ -14,6 +14,7 @@ Vietnamese first. Works offline, and audio never leaves the device.
 ## What is included
 
 - **Android SDK.** Kotlin, API 24+. Captures the microphone or accepts PCM, and returns probabilities, events and complete utterances ready for speech recognition.
+- **Voice notes.** An Android app built on the SDK. It records lectures and meetings with the screen off, or opens existing files, and writes punctuated Vietnamese text on the phone. No network permission. [Details](android/notes)
 - **Voice Notes.** An Android app built on the SDK. It writes down spoken Vietnamese on the phone, has no network permission and keeps no audio. [Details](android/notes)
 - **VAD Studio.** An installable offline web app that trims silence and exports WAV, JSON and SRT.
 - **Reproducible evaluation.** Scored on human labels against TEN VAD and WebRTC, and re-run in CI.
@@ -26,7 +27,7 @@ Vietnamese first. Works offline, and audio never leaves the device.
 maven("https://pnthang04.github.io/VAD-ondevice/maven")
 
 // app/build.gradle.kts
-implementation("io.github.pnthang04.vad:vad:1.5.0-alpha.1")
+implementation("io.github.pnthang04.vad:vad:1.6.0-alpha.1")
 ```
 
 ```kotlin

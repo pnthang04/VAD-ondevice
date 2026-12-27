@@ -48,11 +48,11 @@ CI đọc một đoạn ghi 48 giây gồm ba câu FLEURS qua đúng đường x
 | | Android 7 và 15, x86_64 |
 |---|---:|
 | Tỷ lệ sai từ | 5,3% trên 94 từ |
-| Nạp model | 0,6 đến 0,8 giây |
-| Nhận dạng 32,5 giây lời nói | 1,3 đến 1,6 giây |
+| Nạp model | 0,6 đến 0,9 giây |
+| Nhận dạng 32,5 giây lời nói | 1,3 đến 1,9 giây |
 | RAM tăng thêm khi model đã nạp | 230 đến 280 MB |
-| Mở tệp M4A 48 giây, từ lúc chọn đến khi viết xong | 3,0 đến 4,3 giây |
-| Ghi 20 giây khi app đã ẩn rồi tắt ngang app | Lấy lại đủ 20 giây, không thiếu đoạn nào |
+| Mở tệp M4A 48 giây, từ lúc chọn đến khi viết xong | 3,0 đến 5,0 giây |
+| Ghi 60 phút khi app đã ẩn rồi tắt ngang app | Lấy lại đủ 60 phút, không thiếu đoạn nào |
 
 Ba câu là quá ít để kết luận về độ chính xác. Con số đáng tin hơn là [phép đo trên 92 bản ghi](../../docs/benchmarks.md#tác-dụng-với-nhận-dạng-tiếng-việt). Emulator chạy trên máy chủ nên nhanh hơn điện thoại.
 

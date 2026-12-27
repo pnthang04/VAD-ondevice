@@ -22,7 +22,7 @@
 | | |
 |---|---|
 | **SDK Android** | Kotlin, API 24+. Thu mic hoặc nhận PCM, trả xác suất, sự kiện và **nguyên câu nói đã cắt sẵn** để đưa vào nhận dạng giọng nói. |
-| **Ghi chú giọng nói** | App Android dùng chính SDK này: ghi bài giảng, cuộc họp cả khi tắt màn hình hoặc mở tệp có sẵn, rồi viết thành chữ tiếng Việt ngay trên máy. Chạm một câu để nghe lại. Không xin quyền mạng. [Chi tiết](android/notes) |
+| **Ghi chú giọng nói** | App Android dùng chính SDK này: ghi bài giảng, cuộc họp cả khi tắt màn hình hoặc mở tệp có sẵn, rồi viết thành chữ tiếng Việt có dấu câu ngay trên máy. Chạm một câu để nghe lại. Không xin quyền mạng. [Chi tiết](android/notes) |
 | **VAD Studio** | Web app cài được, chạy ngoại tuyến. Cắt khoảng lặng, xuất WAV, JSON, SRT. |
 | **Đánh giá** | Đo trên nhãn người gán, so với TEN VAD và WebRTC, chạy lại được trên CI. |
 | **Phát hành** | Mỗi tag tự kiểm thử trên Android 7, 10 và 15, rồi đăng AAR, APK, checksum và kho Maven. |
@@ -34,7 +34,7 @@
 maven("https://pnthang04.github.io/VAD-ondevice/maven")
 
 // app/build.gradle.kts
-implementation("io.github.pnthang04.vad:vad:1.5.0-alpha.1")
+implementation("io.github.pnthang04.vad:vad:1.6.0-alpha.1")
 ```
 
 ```kotlin
@@ -78,6 +78,15 @@ Báo nhầm ở đây gồm cả 320 ms mà `DEFAULT` cố ý giữ sau mỗi c�
 | Tỷ lệ sai từ, nhạc to bằng giọng | **29,7%** | 31,5% |
 
 Đổi lại, khi nhạc to thì VAD cắt mất một phần lời nói. Nên dùng `SENSITIVE` cho nhận dạng vì nó cắt ít hơn `DEFAULT`.
+
+**Dấu câu và chữ hoa** trong app ghi chú do một model 9,4 MB của dự án thêm vào. So với một model đa ngữ 268 MB, trên văn bản chưa dùng để huấn luyện:
+
+| F1, dấu câu / chữ hoa | Model của dự án | Model 268 MB |
+|---|---:|---:|
+| Văn bản web (FineWeb-2) | **0,763 / 0,857** | 0,717 / 0,815 |
+| Tin tức và du lịch (FLORES-200) | 0,762 / 0,869 | **0,782 / 0,876** |
+
+Model học từ FineWeb-2 nên có lợi thế ở dòng đầu. Lần huấn luyện đầu tiên không đạt điều kiện đặt trước, [xem cả hai vòng](docs/protocol.md#model-dấu-câu-và-viết-hoa).
 
 [Số liệu, cách đo và lệnh chạy lại](docs/benchmarks.md)
 
