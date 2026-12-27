@@ -2,11 +2,31 @@
 
 Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung ghi chú phát hành do workflow Release trích xuất.
 
-## [Chưa phát hành]
+## [1.6.0-alpha.1]
+
+Bản alpha thêm dấu câu và chữ hoa cho app Ghi chú giọng nói. API và model của SDK không đổi so với 1.5.0-alpha.1.
 
 ### Thêm mới
 
-- App ghi chú tự thêm dấu phẩy, dấu chấm, dấu hỏi và viết hoa, bằng một model 9,4 MB do dự án tự huấn luyện, chạy ngay trên máy.
+- App ghi chú tự thêm dấu phẩy, dấu chấm, dấu hỏi và viết hoa, bằng một model 9,4 MB do dự án tự huấn luyện, chạy ngay trên máy. Câu trước được sửa lại khi câu sau cho biết thêm ngữ cảnh.
+
+### Số đo
+
+- F1 dấu câu 0,76 và F1 chữ hoa 0,86 đến 0,87 trên hai tập văn bản chưa dùng để huấn luyện, chênh không quá 0,05 so với model 268 MB dùng làm mốc. Vòng huấn luyện đầu tiên không đạt, [xem cả hai vòng](https://github.com/pnthang04/VAD-ondevice/blob/main/docs/protocol.md).
+- Ghi 60 phút khi app đã ẩn rồi tắt ngang app: lấy lại đủ, không thiếu đoạn nào. Đo trên emulator Android 7 và 15.
+
+### Giới hạn
+
+- Dấu câu và chữ hoa vẫn có chỗ sai, nhất là khi nhận dạng sai chữ hoặc người nói ngắt giữa câu.
+- Chưa đo trên điện thoại thật: tốc độ viết chữ, pin, và việc hãng máy tự tắt app chạy nền.
+- Nhạc to bằng giọng nói làm sai khoảng một phần ba số từ.
+- App ghi chú nặng khoảng 102 MB vì chứa sẵn các model.
+
+### Tải và cài
+
+- App ghi chú: `voice-notes-1.6.0-alpha.1-arm64-v8a.apk`. App mẫu và màn hình Kiểm tra máy: `vad-sample-1.6.0-alpha.1-arm64-v8a.apk`. Máy 32-bit dùng bản `armeabi-v7a`.
+- APK ký bằng khóa thử nghiệm của CI, nên cần gỡ bản cũ trước khi cài. **Gỡ app ghi chú sẽ xóa các bản ghi trong máy**, hãy lưu chúng ra ngoài trước.
+- Kiểm các tệp tải về bằng `sha256sum -c SHA256SUMS`.
 
 ## [1.5.0-alpha.1]
 
