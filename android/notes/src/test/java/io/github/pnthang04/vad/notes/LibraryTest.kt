@@ -94,7 +94,7 @@ class LibraryTest {
         val id = library.create().id
         library.append(id, ByteArray(Adpcm.BYTES))
         library.addSentence(id, 0, 512)
-        library.write(id, 0, "Còn chữ")
+        library.write(id, 0, "Còn chữ.")
         library.complete(id, 512)
         library.deleteAudio(id)
         assertFalse(library.sound(id).exists())

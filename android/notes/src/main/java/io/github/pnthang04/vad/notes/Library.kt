@@ -35,7 +35,7 @@ internal data class Recording(
     val partial: Boolean = false,
     val hasAudio: Boolean = true,
 ) {
-    val title: String get() = name ?: segments.firstOrNull { !it.text.isNullOrEmpty() }?.text.orEmpty()
+    val title: String get() = name ?: segments.firstOrNull { !it.text.isNullOrEmpty() }?.text.orEmpty().trimEnd('.', ',')
     val waiting: Int get() = segments.count { it.text == null }
     val sentences: Int get() = segments.count { it.spoken }
 }
