@@ -12,6 +12,8 @@ on:
       - android/*.gradle.kts
       - android/ci/run-notes-tests.sh
       - reference/notes_fixture.py
+      - reference/*.json
+      - models/**
       - .github/workflows/notes.yml
 
 permissions:
@@ -95,8 +97,9 @@ jobs:
                   names = set(apk.namelist())
                   for name in ('encoder', 'decoder', 'joiner'):
                       assert apk.getinfo(f'assets/recognizer/{name}.onnx').compress_type == ZIP_STORED, name
-                  assert 'assets/silero_vad.onnx' in names
-                  assert {'Silero-VAD', 'ONNX-Runtime', 'Zipformer-Vietnamese'} == {
+                  assert apk.getinfo('assets/punctuation/punctuation.onnx').compress_type == ZIP_STORED
+                  assert {'assets/silero_vad.onnx', 'assets/punctuation/vocabulary.txt'} <= names
+                  assert {'Silero-VAD', 'ONNX-Runtime', 'Zipformer-Vietnamese', 'Punctuation'} == {
                       n.split('/')[-1].removesuffix('-LICENSE.txt') for n in names if n.startswith('assets/licenses/')}
               subprocess.run(['bash', 'android/ci/verify-apk-manifest.sh', str(path)], check=True)
               print(f'::notice title=APK size::{path.name} {path.stat().st_size / 1e6:.1f} MB')

@@ -25,6 +25,12 @@ Tài liệu này ghi nhận giấy phép của các thành phần bên thứ ba 
 - Giấy phép: Apache-2.0 theo trang model [zzasdf/viet_iter3_pseudo_label](https://huggingface.co/zzasdf/viet_iter3_pseudo_label). Bản ONNX int8 lấy từ [csukuangfj/sherpa-onnx-zipformer-vi-int8-2025-04-20](https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-vi-int8-2025-04-20), trang này dẫn về model trên và không ghi giấy phép riêng.
 - Gradle tải theo commit cố định và kiểm SHA-256. Văn bản giấy phép nằm tại `android/notes/src/main/assets/licenses/Zipformer-Vietnamese-LICENSE.txt` và xem được trong app.
 
+## Model dấu câu tiếng Việt
+
+- Thành phần: `models/punctuation/punctuation.onnx` trong app ghi chú `android/notes`. SDK và app mẫu không dùng model này.
+- Model do dự án huấn luyện từ đầu, theo giấy phép MIT của dự án. Dữ liệu là phần tiếng Việt của [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2), giấy phép ODC-By 1.0, kèm điều khoản sử dụng của Common Crawl.
+- Thông báo ghi công nằm tại `android/notes/src/main/assets/licenses/Punctuation-LICENSE.txt` và xem được trong app.
+
 ## Đóng gói thông báo
 
 MIT yêu cầu giữ thông báo bản quyền và văn bản cấp phép khi phân phối các bản sao hoặc phần đáng kể của thành phần được cấp phép. Hai file MIT trong `src/main/assets/licenses/` được Gradle đóng gói vào AAR và merge vào APK của host theo cơ chế assets Android. CI kiểm tra cả hai file trong AAR release. Cần xác nhận artifact thực tế và bổ sung notice còn thiếu trước khi phân phối sản phẩm.

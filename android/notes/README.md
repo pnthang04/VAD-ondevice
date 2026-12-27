@@ -30,6 +30,7 @@ flowchart LR
 | `Library`, `Adpcm` | Mỗi bản ghi một thư mục: âm thanh và một nhật ký chỉ ghi thêm |
 | `Scribe` | Viết chữ lần lượt từng câu từ âm thanh đã lưu, làm tiếp việc dở khi app mở lại |
 | `AudioFile` | Giải mã tệp bằng codec của điện thoại, đổi về 16 kHz bằng bộ lọc của SDK |
+| `Punctuator` | Thêm dấu câu và viết hoa bằng model 9,4 MB của dự án. Câu trước được sửa lại khi câu sau cho biết thêm ngữ cảnh. [Cách đánh giá](../../docs/protocol.md#model-dấu-câu-và-viết-hoa) |
 | `SpokenNumbers` | Đổi "hai mươi lăm phần trăm" thành "25%", cùng quy tắc với bản Python trong `reference/` |
 | `WorkService` | Giữ app chạy khi tắt màn hình, trong lúc ghi và lúc viết nốt |
 | `ZipformerRecognizer`, `FilterBank` | Trích đặc trưng và giải mã bằng Kotlin, không cần thêm thư viện native |
@@ -69,7 +70,7 @@ Test so đặc trưng và chữ của bản Kotlin với bản Python, giả l�
 
 ## Giới hạn
 
-- Chữ ra chưa có dấu câu. Số từ 10 trở lên được viết bằng chữ số. Số một chữ số thường giữ nguyên, vì "năm" và "không" còn nghĩa khác.
+- Dấu câu và chữ hoa do model đoán, nên vẫn có chỗ sai, nhất là khi nhận dạng sai chữ hoặc người nói ngắt giữa câu. Số từ 10 trở lên được viết bằng chữ số. Số một chữ số thường giữ nguyên, vì "năm" và "không" còn nghĩa khác.
 - Một số hãng điện thoại tự tắt app chạy nền dù có thông báo. Khi đó bản ghi dừng ở lúc bị tắt.
 - Nhạc to bằng giọng nói làm sai khoảng một phần ba số từ. [Số liệu](../../docs/benchmarks.md#tác-dụng-với-nhận-dạng-tiếng-việt)
 - Chưa đo trên điện thoại thật.

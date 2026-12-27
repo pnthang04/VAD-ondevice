@@ -2,6 +2,12 @@
 
 Các phiên bản dùng SemVer. Mỗi mục `## [phiên bản]` là nội dung ghi chú phát hành do workflow Release trích xuất.
 
+## [Chưa phát hành]
+
+### Thêm mới
+
+- App ghi chú tự thêm dấu phẩy, dấu chấm, dấu hỏi và viết hoa, bằng một model 9,4 MB do dự án tự huấn luyện, chạy ngay trên máy.
+
 ## [1.5.0-alpha.1]
 
 Bản alpha biến app Ghi chú giọng nói thành máy ghi bài giảng, cuộc họp: ghi khi tắt màn hình, nghe lại từng câu, mở tệp có sẵn. SDK thêm hai API và không đổi API cũ. Model không đổi.

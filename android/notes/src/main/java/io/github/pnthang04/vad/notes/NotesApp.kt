@@ -173,17 +173,21 @@ class NotesApp : Application() {
 }
 
 internal fun openEditor(assets: AssetManager): Editor {
-    return Editor(null)
+    val vocabulary = assets.open("punctuation/vocabulary.txt").bufferedReader().use { it.readLines() }
+    return Editor(Punctuator(environment(), vocabulary, 1, map(assets, "punctuation/punctuation.onnx")))
 }
 
 /** Maps the model straight from the APK, where it is stored without compression. */
 internal fun openRecognizer(assets: AssetManager): ZipformerRecognizer {
-    // Must be set before ONNX Runtime creates its environment. The app has no network permission either.
-    Os.setenv("ORT_DISABLE_TELEMETRY", "1", true)
-    val environment = OrtEnvironment.getEnvironment().apply { setTelemetry(false) }
     val tokens = assets.open("recognizer/tokens.txt").bufferedReader().use { it.readText() }
     val threads = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4)
-    return ZipformerRecognizer(environment, ZipformerRecognizer.tokens(tokens), threads) { map(assets, "recognizer/$it") }
+    return ZipformerRecognizer(environment(), ZipformerRecognizer.tokens(tokens), threads) { map(assets, "recognizer/$it") }
+}
+
+private fun environment(): OrtEnvironment {
+    // Must be set before ONNX Runtime creates its environment. The app has no network permission either.
+    Os.setenv("ORT_DISABLE_TELEMETRY", "1", true)
+    return OrtEnvironment.getEnvironment().apply { setTelemetry(false) }
 }
 
 private fun map(assets: AssetManager, name: String): ByteBuffer = assets.openFd(name).use { asset ->

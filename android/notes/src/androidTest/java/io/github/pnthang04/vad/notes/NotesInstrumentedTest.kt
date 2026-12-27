@@ -101,8 +101,11 @@ class NotesInstrumentedTest {
         assertTrue("Length ${recording.samples} of ${fixture.audio.size}",
             abs(recording.samples - fixture.audio.size) < RATE / 4)
         val rate = wordErrorRate(fixture.words, words(recording.segments.joinToString(" ") { it.heard.orEmpty() }))
-        Log.i("VoiceNotes", "NOTES_BENCHMARK file wer=$rate totalMs=$taken audioMs=${recording.samples / 16}")
+        Log.i("VoiceNotes", "NOTES_BENCHMARK file wer=$rate totalMs=$taken audioMs=${recording.samples / 16} " +
+            "text=${recording.segments.map { it.text }}")
         assertTrue("Word error rate $rate", rate <= 0.2)
+        val text = recording.segments.joinToString(" ") { it.text.orEmpty() }
+        assertTrue("Marks and capitals in $text", text.first().isUpperCase() && text.contains('.') && text.contains(','))
 
         val saved = File(app.cacheDir, "saved.srt")
         var done: Boolean? = null
@@ -147,8 +150,8 @@ class NotesInstrumentedTest {
         val id = onMain {
             write("Mua sữa và bánh mì")
             write("Ý tưởng cho buổi thuyết trình", "Mở đầu bằng một câu chuyện")
-            write("Họp nhóm lúc chín giờ sáng thứ hai", "Nhớ mang theo bản kế hoạch và danh sách những việc " +
-                "còn lại của tháng này", "Hỏi lại chị Lan về ngân sách")
+            write("Họp nhóm lúc chín giờ sáng thứ Hai.", "Nhớ mang theo bản kế hoạch và danh sách những việc " +
+                "còn lại của tháng này.", "Hỏi lại chị Lan về ngân sách nhé.")
         }
         val list = launch(NotesActivity::class.java)
         picture("list")

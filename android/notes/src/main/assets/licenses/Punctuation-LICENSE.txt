@@ -1,0 +1,8 @@
+Vietnamese punctuation and capitalization model
+Trained for this project with reference/punctuation.py, https://github.com/pnthang04/VAD-ondevice
+Licensed under the MIT License of the project.
+
+Trained on the Vietnamese part of FineWeb-2, https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+Contains information from FineWeb-2, which is made available under the Open Data Commons Attribution
+License (ODC-By) v1.0, https://opendatacommons.org/licenses/by/1-0/
+The use of the text of that dataset is also subject to the terms of use of Common Crawl.

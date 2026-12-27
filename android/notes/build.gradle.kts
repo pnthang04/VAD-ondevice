@@ -65,7 +65,8 @@ android {
         unitTests.all {
             it.systemProperty("notes.recognizer", recognizerFolder.absolutePath)
             it.systemProperty("notes.fixture", fixtureFolder.absolutePath)
-            it.inputs.files(fileTree(recognizerFolder), fileTree(fixtureFolder))
+            it.inputs.files(fileTree(recognizerFolder), fileTree(fixtureFolder), fileTree(rootProject.file("../models/punctuation")),
+                fileTree(rootProject.file("../reference")) { include("*.json") })
             it.maxHeapSize = "1g"
         }
     }
@@ -150,4 +151,8 @@ val copyRecognizer by tasks.registering(Sync::class) {
     }
     into(layout.buildDirectory.dir("generated/recognizerAssets/recognizer"))
 }
-tasks.named("preBuild").configure { dependsOn(copyRecognizer) }
+val copyPunctuation by tasks.registering(Sync::class) {
+    from(rootProject.file("../models/punctuation"))
+    into(layout.buildDirectory.dir("generated/recognizerAssets/punctuation"))
+}
+tasks.named("preBuild").configure { dependsOn(copyRecognizer, copyPunctuation) }
